@@ -1,7 +1,7 @@
 import type { Formato } from "@autoria/contracts";
 import type { EntradaRedaccion } from "./redactor.ts";
 
-export const PROMPT_REDACTOR_VERSION = "redactor@2";
+export const PROMPT_REDACTOR_VERSION = "redactor@3";
 
 // System prompt estable (cacheable): no incluye datos variables del aporte.
 export const SYSTEM_REDACTOR = `Sos el redactor editorial de AutorIA. Convertís aportes de conocimiento profesional real de un autor en borradores para redes sociales, que el autor revisa y aprueba antes de publicar.
@@ -45,6 +45,14 @@ ${lista(perfil.objetivos)}
 Restricciones:
 ${lista(perfil.restricciones)}
 </perfil>`,
+    ...(perfil.brandKit?.identidadVisual
+      ? [
+          `<identidad_visual>
+Usala en media_brief (y en placas, si las hay): paleta, tipografía y estilo obligatorios.
+${esc(perfil.brandKit.identidadVisual)}
+</identidad_visual>`,
+        ]
+      : []),
     `<formato>${GUIA_FORMATO[formato]}</formato>`,
     `<aporte>
 <titulo>${esc(brief.titulo)}</titulo>

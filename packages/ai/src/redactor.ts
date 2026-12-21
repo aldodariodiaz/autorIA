@@ -7,6 +7,8 @@ export type PerfilRedaccion = {
   audiencia: string;
   objetivos: string[];
   restricciones: string[];
+  /** Identidad visual del canal (paleta, tipografía, estilo) para media_brief. */
+  brandKit?: { identidadVisual?: string };
 };
 
 export type EntradaRedaccion = {

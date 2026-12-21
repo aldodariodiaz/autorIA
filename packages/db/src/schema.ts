@@ -83,7 +83,7 @@ export const editorialProfiles = pgTable(
     restricciones: jsonb("restricciones").$type<string[]>().notNull().default([]),
     postsPorSemana: integer("posts_por_semana").notNull(),
     zonaHoraria: text("zona_horaria").notNull().default("America/Argentina/Mendoza"),
-    brandKit: jsonb("brand_kit").$type<Record<string, unknown>>().notNull().default({}),
+    brandKit: jsonb("brand_kit").$type<{ identidadVisual?: string }>().notNull().default({}),
     estado: estadoEntidad("estado").notNull().default("ACTIVE"),
     ...timestamps(),
   },

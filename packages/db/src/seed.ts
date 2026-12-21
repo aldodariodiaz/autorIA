@@ -3,6 +3,14 @@ import { z } from "zod";
 import { crearDb, type Db } from "./client.ts";
 import { editorialProfiles, memberships, tenants, users } from "./schema.ts";
 
+/** Identidad visual de Didatic (fuente: brand/DESIGN.md de Didatic). */
+export const IDENTIDAD_VISUAL_DIDATIC = `Sobrio, técnico y cálido: "ingeniería seria", no hype. Mucho aire, jerarquía clara, pocas cosas por placa.
+Paleta: Pino #0F3D36 (marca, títulos, fondos oscuros), Grafito #1B1D22 (texto, fondos oscuros), Hueso #F3F0EA (fondo claro principal), Niebla #DAD7D0 (bordes, divisores), Pino claro #2F7A6E (acentos sobre fondo oscuro), Piedra #8C8A84 (solo texto grande o decorativo), Señal #FF5B24 (acento escaso, máximo 10 % de la placa; texto encima siempre Grafito, nunca blanco).
+Fondos alternados: Hueso con texto Grafito/Pino, o Pino/Grafito con texto Hueso.
+Tipografía: Hanken Grotesk (títulos en 600, nunca más pesado); JetBrains Mono para datos, etiquetas y términos técnicos.
+Prohibido: degradados, neón, glassmorphism, emojis como íconos, íconos de cerebros, robots, chips o circuitos.
+Íconos de trazo lineal 1.5–2 px y esquinas rectas. Diagramas con líneas rectas a 90°, nodos rectangulares, conectores Niebla/Pino y el nodo destacado en Señal. Marcador propio: cuadrado pequeño en Señal como viñeta.`;
+
 /** Siembra el tenant personal (v0) con sus dos perfiles editoriales. Idempotente. */
 export async function sembrar(db: Db, ownerEmail: string): Promise<{ tenantId: string }> {
   return db.transaction(async (tx) => {
@@ -41,6 +49,7 @@ export async function sembrar(db: Db, ownerEmail: string): Promise<{ tenantId: s
           objetivos: ["Presencia de marca Didatic"],
           restricciones: ["No revelar casos de clientes sin permiso."],
           postsPorSemana: 3,
+          brandKit: { identidadVisual: IDENTIDAD_VISUAL_DIDATIC },
         },
       ])
       .onConflictDoNothing();
