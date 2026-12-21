@@ -1,5 +1,5 @@
 import { socialAccounts, type Db, type SocialAccount } from "@autoria/db";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { ErrorDominio } from "./aprobacion.ts";
 import { cifrar, descifrar } from "./cifrado.ts";
 
@@ -89,4 +89,25 @@ export async function tomarCuentasPorVencer(db: Db, ahora = new Date()): Promise
       ),
     )
     .returning();
+}
+
+/** Cuentas de un canal con token vigente que vence antes de `limite` (para renovarlo). */
+export async function cuentasARenovar(db: Db, canal: SocialAccount["canal"], limite: Date, ahora = new Date()): Promise<SocialAccount[]> {
+  return db
+    .select()
+    .from(socialAccounts)
+    .where(and(eq(socialAccounts.canal, canal), lt(socialAccounts.expiraEn, limite), gt(socialAccounts.expiraEn, ahora)));
+}
+
+/** Reemplaza el token de una cuenta (renovación) y limpia el aviso de vencimiento. */
+export async function actualizarToken(
+  db: Db,
+  cuenta: Pick<SocialAccount, "id" | "tenantId">,
+  token: { accessToken: string; expiraEn: Date },
+  clave: string,
+): Promise<void> {
+  await db
+    .update(socialAccounts)
+    .set({ tokenCifrado: cifrar(token.accessToken, clave), expiraEn: token.expiraEn, avisoVencimientoEn: null })
+    .where(and(eq(socialAccounts.tenantId, cuenta.tenantId), eq(socialAccounts.id, cuenta.id)));
 }

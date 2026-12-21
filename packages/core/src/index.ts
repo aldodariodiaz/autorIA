@@ -7,4 +7,5 @@ export * from "./publicaciones.ts";
 export * from "./cifrado.ts";
 export * from "./cuentas.ts";
 export * from "./linkedin.ts";
+export * from "./instagram.ts";
 export * from "./publicador.ts";

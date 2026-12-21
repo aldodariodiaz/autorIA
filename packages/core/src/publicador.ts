@@ -18,6 +18,9 @@ export type Publicador = (entrada: {
   accessToken: string;
   autor: string;
   borrador: Borrador;
+  /** Versión aprobada y su tenant (para servir las imágenes por URL firmada). */
+  versionId: string;
+  tenantId: string;
 }) => Promise<{ externalId: string; url: string }>;
 
 export type DepsPublicacion = {
@@ -74,7 +77,7 @@ async function procesarUna(deps: DepsPublicacion, p: Publication, log: NonNullab
   const publicador = deps.publicadores[p.canal];
   if (puedePublicarSola(cuenta) && publicador && deps.clave) {
     try {
-      const r = await publicador({ accessToken: tokenDe(cuenta, deps.clave), autor: cuenta.autor, borrador: version.borrador });
+      const r = await publicador({ accessToken: tokenDe(cuenta, deps.clave), autor: cuenta.autor, borrador: version.borrador, versionId: p.versionId, tenantId: p.tenantId });
       await registrarPublicacionAutomatica(db, p, r);
       log("publicado", { publicacionId: p.id, canal: p.canal, externalId: r.externalId });
       await deps.notificar(`Publicado en ${NOMBRE[p.canal]}: «${d.aporte.titulo}»\n${r.url}`).catch(() => {});

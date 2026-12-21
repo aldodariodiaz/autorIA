@@ -1,5 +1,6 @@
 import type { Imagen } from "@autoria/contracts";
 import { Resvg } from "@resvg/resvg-js";
+import jpeg from "jpeg-js";
 import satori from "satori";
 import { HANKEN_400, HANKEN_600, MONO_500 } from "./recursos.ts";
 
@@ -47,9 +48,14 @@ function cargarFuentes() {
   return fuentes;
 }
 
-async function aPng(nodo: Nodo, ancho: number, alto: number): Promise<Buffer> {
+/** png para vista previa y LinkedIn; jpeg para Instagram (solo acepta JPEG). */
+export type Formato = "png" | "jpeg";
+
+async function rasterizar(nodo: Nodo, ancho: number, alto: number, formato: Formato): Promise<Buffer> {
   const svg = await satori(nodo as never, { width: ancho, height: alto, fonts: cargarFuentes() });
-  return Buffer.from(new Resvg(svg, { fitTo: { mode: "width", value: ancho } }).render().asPng());
+  const img = new Resvg(svg, { fitTo: { mode: "width", value: ancho } }).render();
+  if (formato === "png") return Buffer.from(img.asPng());
+  return Buffer.from(jpeg.encode({ data: img.pixels, width: img.width, height: img.height }, 92).data);
 }
 
 const PAD = 96;
@@ -145,7 +151,7 @@ function cuerpoComparacion(im: Imagen): Nodo {
 /**
  * Imagen representativa (LinkedIn y otros): fondo Pino (sección oscura Didatic), título, cuerpo según el tipo.
  */
-export async function renderImagen(im: Imagen): Promise<Buffer> {
+export async function renderImagen(im: Imagen, formato: Formato = "png"): Promise<Buffer> {
   const { ancho, alto } = TAMANOS.linkedin;
   const esFrase = im.tipo === "frase";
   const cabecera = h(
@@ -174,7 +180,7 @@ export async function renderImagen(im: Imagen): Promise<Buffer> {
       : null,
   );
   const cuerpo = im.tipo === "flujo" ? cuerpoFlujo(im) : im.tipo === "comparacion" ? cuerpoComparacion(im) : null;
-  return aPng(
+  return rasterizar(
     h(
       "div",
       {
@@ -203,6 +209,7 @@ export async function renderImagen(im: Imagen): Promise<Buffer> {
     ),
     ancho,
     alto,
+    formato,
   );
 }
 
@@ -211,11 +218,12 @@ export async function renderPlaca(
   placa: { titulo: string; texto: string },
   indice: number,
   total: number,
+  formato: Formato = "png",
 ): Promise<Buffer> {
   const { ancho, alto } = TAMANOS.placa;
   const oscura = indice === 0 || indice === total - 1 || indice % 2 === 0;
   const frente = oscura ? C.hueso : C.grafito;
-  return aPng(
+  return rasterizar(
     h(
       "div",
       {
@@ -246,5 +254,6 @@ export async function renderPlaca(
     ),
     ancho,
     alto,
+    formato,
   );
 }

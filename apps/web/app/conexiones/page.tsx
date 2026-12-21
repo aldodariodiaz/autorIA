@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { fechaEn, nombreCanal } from "@/lib/formato";
+import { configInstagram } from "@/lib/instagram";
 import { configLinkedIn } from "@/lib/linkedin";
 import { sesion } from "@/lib/sesion";
 import { automatica, desconectar } from "./actions";
@@ -15,7 +16,11 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
   const { tenantId } = await sesion();
   const perfiles = await db().select().from(editorialProfiles).where(eq(editorialProfiles.tenantId, tenantId));
   const cuentas = await listarCuentas(db(), tenantId);
-  const linkedinListo = configLinkedIn() !== null;
+  const listo = { linkedin: configLinkedIn() !== null, instagram: configInstagram() !== null };
+  const faltan = {
+    linkedin: "LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, AUTORIA_CLAVE_CIFRADO",
+    instagram: "INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, AUTORIA_CLAVE_CIFRADO",
+  };
 
   return (
     <main>
@@ -36,15 +41,15 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
           return (
             <li key={p.id}>
               <strong>{p.nombre}</strong> <small>· {nombreCanal(p.canal)}</small>
-              {p.canal === "instagram" ? (
-                <p className="meta">Publicación automática en Instagram: próximamente (hace falta generar las imágenes del carrusel).</p>
-              ) : !linkedinListo ? (
-                <p className="meta">Falta configurar la app de LinkedIn en el servidor (LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, AUTORIA_CLAVE_CIFRADO).</p>
+              {!listo[p.canal] ? (
+                <p className="meta">
+                  Falta configurar la app de {nombreCanal(p.canal)} en el servidor ({faltan[p.canal]}).
+                </p>
               ) : c ? (
                 <>
                   <p className="meta">
                     Conectado como {c.nombre} ·{" "}
-                    {vencida ? <span className="estado REJECTED">conexión vencida</span> : `vence el ${fechaEn(c.expiraEn, p.zonaHoraria)}`} ·{" "}
+                    {vencida ? <span className="estado REJECTED">conexión vencida</span> : p.canal === "instagram" ? "se renueva sola" : `vence el ${fechaEn(c.expiraEn, p.zonaHoraria)}`} ·{" "}
                     {c.publicacionAutomatica ? <span className="estado APPROVED">publica sola</span> : "publicación manual"}
                   </p>
                   <div className="acciones">
@@ -55,7 +60,7 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
                         {c.publicacionAutomatica ? "Pasar a manual" : "Activar publicación automática"}
                       </button>
                     </form>
-                    <a href={`/api/oauth/linkedin/inicio?perfil=${p.id}`}>Reconectar</a>
+                    <a href={`/api/oauth/${p.canal}/inicio?perfil=${p.id}`}>Reconectar</a>
                     <form action={desconectar}>
                       <input type="hidden" name="cuentaId" value={c.id} />
                       <button>Desconectar</button>
@@ -64,8 +69,8 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
                 </>
               ) : (
                 <p>
-                  <a className="boton primario" href={`/api/oauth/linkedin/inicio?perfil=${p.id}`}>
-                    Conectar LinkedIn
+                  <a className="boton primario" href={`/api/oauth/${p.canal}/inicio?perfil=${p.id}`}>
+                    Conectar {nombreCanal(p.canal)}
                   </a>
                 </p>
               )}

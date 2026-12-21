@@ -66,3 +66,11 @@ cd ~/autoria-stack && git pull && docker compose -f docker-compose.prod.yml up -
 2. Cloudflare Access: agregar `autoria.didatic.dev/api/telegram` a la app de bypass `AutorIA API`.
 3. Recrear web y worker: `docker compose -f docker-compose.prod.yml up -d --force-recreate web worker`.
 4. Registrar el webhook: `docker compose -f docker-compose.prod.yml run --rm --no-deps -w /app/apps/worker worker node src/telegram-webhook.ts`.
+
+## Instagram (publicación automática)
+
+1. Cuenta de Instagram **profesional** (empresa o creador) y pública.
+2. Meta for Developers: app tipo **Empresa** con el caso de uso "Administrar mensajes y contenido en Instagram" → "Configuración de la API con inicio de sesión de Instagram". Configurar el inicio de sesión empresarial con la URL de redirección `https://autoria.didatic.dev/api/oauth/instagram/callback` y agregar la cuenta de Instagram como evaluadora (Roles de la app).
+3. Variables en `.env`: `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` (los de **Instagram**, no los de la app de Meta).
+4. Cloudflare Access: agregar `autoria.didatic.dev/api/publico` a la app de bypass `AutorIA API`. Ahí solo se sirven imágenes con firma HMAC y vencimiento de 2 h.
+5. Recrear web y worker, y en `/conexiones` → **Conectar Instagram**. El token se renueva solo cuando faltan menos de 50 días.

@@ -26,4 +26,10 @@ describe("render", () => {
     const b = await renderPlaca({ titulo: "Hola", texto: "Texto con acentos: ñandú, ¿qué?" }, 0, 5);
     expect(dims(b)).toEqual(TAMANOS.placa);
   });
+
+  it("dibuja en JPEG para Instagram", async () => {
+    const j = await renderPlaca({ titulo: "Hola", texto: "Texto" }, 1, 5, "jpeg");
+    expect([...j.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect(j.length).toBeLessThan(8 * 1024 * 1024);
+  });
 });

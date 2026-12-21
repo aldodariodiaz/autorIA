@@ -1,12 +1,21 @@
 import { crearExtractorClaude, crearRedactorClaude } from "@autoria/ai";
 import {
+  actualizarToken,
+  comprobarImagenPublica,
   crearClienteTelegram,
+  cuentasARenovar,
   ErrorPublicacion,
   mensajeResultado,
   procesarAporte,
   procesarPublicaciones,
+  leyendaInstagram,
+  publicarEnInstagram,
   publicarEnLinkedIn,
+  renovarTokenInstagram,
+  tokenDe,
   tomarCuentasPorVencer,
+  urlMediaPublica,
+  type Publicador,
   tomarSiguienteAporte,
 } from "@autoria/core";
 import { crearDb } from "@autoria/db";
@@ -23,7 +32,8 @@ const env = z
     APP_BASE_URL: z.url().default("http://localhost:3470"),
     TELEGRAM_BOT_TOKEN: z.string().optional(),
     AUTORIA_CLAVE_CIFRADO: z.string().optional(),
-    LINKEDIN_API_VERSION: z.string().regex(/^d{6}$/).default("202611"),
+    LINKEDIN_API_VERSION: z.string().regex(/^\d{6}$/).default("202611"),
+    INSTAGRAM_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default("v27.0"),
     // Destino de los recordatorios de publicación: el primer usuario autorizado (chat privado).
     TELEGRAM_ALLOWED_USER_IDS: z
       .string()
@@ -63,6 +73,41 @@ const notificar = async (texto: string) => {
 
 let ultimoChequeoCuentas = 0;
 
+/**
+ * Instagram descarga las imágenes desde URLs públicas firmadas (placas del carrusel o, si no hay,
+ * la imagen representativa). Antes de crear nada se comprueba que la URL responda sin login.
+ */
+const publicarInstagram: Publicador = async (e) => {
+  const clave = env.AUTORIA_CLAVE_CIFRADO!;
+  const piezas =
+    e.borrador.placas.length >= 2
+      ? e.borrador.placas.map((_, i) => String(i))
+      : e.borrador.imagen?.titulo.trim()
+        ? ["imagen"]
+        : [];
+  if (!piezas.length) throw new ErrorPublicacion("El contenido no tiene imágenes para Instagram", false);
+  const urls = piezas.map((pieza) => urlMediaPublica(baseUrl, { tenantId: e.tenantId, versionId: e.versionId, pieza }, clave));
+  await comprobarImagenPublica(urls[0]!);
+  return publicarEnInstagram(
+    { accessToken: e.accessToken, autor: e.autor, caption: leyendaInstagram(e.borrador), imagenes: urls },
+    { version: env.INSTAGRAM_API_VERSION },
+  );
+};
+
+/** Renueva los tokens de Instagram que vencen en menos de 50 días (ya tienen más de 24 h). */
+async function renovarTokens(): Promise<void> {
+  const clave = env.AUTORIA_CLAVE_CIFRADO;
+  if (!clave) return;
+  for (const c of await cuentasARenovar(db, "instagram", new Date(Date.now() + 50 * 86_400_000))) {
+    try {
+      await actualizarToken(db, c, await renovarTokenInstagram(tokenDe(c, clave)), clave);
+      log("token_renovado", { cuentaId: c.id, canal: c.canal });
+    } catch (x) {
+      log("error_renovacion_token", { cuentaId: c.id, error: x instanceof Error ? x.message : String(x) });
+    }
+  }
+}
+
 /** Publica (o avisa) lo que llegó a su hora y avisa tokens por vencer. */
 async function publicar(): Promise<void> {
   await procesarPublicaciones({
@@ -83,14 +128,17 @@ async function publicar(): Promise<void> {
             : undefined,
           version: env.LINKEDIN_API_VERSION,
         }),
+      instagram: publicarInstagram,
     },
     clave: env.AUTORIA_CLAVE_CIFRADO,
     notificar,
     baseUrl,
     log,
   });
-  if (Date.now() - ultimoChequeoCuentas > 3_600_000 && telegram && chatRecordatorios) {
+  if (Date.now() - ultimoChequeoCuentas > 3_600_000) {
     ultimoChequeoCuentas = Date.now();
+    await renovarTokens();
+    if (!telegram || !chatRecordatorios) return;
     for (const c of await tomarCuentasPorVencer(db)) {
       await notificar(
         `La conexión con ${c.canal === "linkedin" ? "LinkedIn" : "Instagram"} (${c.nombre}) vence el ${c.expiraEn.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Mendoza" })}. Reconectala en ${baseUrl}/conexiones para que siga publicando sola.`,
