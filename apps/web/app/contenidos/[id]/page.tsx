@@ -199,11 +199,13 @@ export default async function Contenido({
       )}
 
       {d.content.canal === "linkedin" ? <PreviewLinkedIn b={b} versionId={v.id} /> : <PreviewInstagram b={b} versionId={v.id} />}
-      {d.content.canal === "linkedin" && !b.imagen?.titulo.trim() && d.content.estado !== "PUBLISHED" && (
+      {d.content.canal === "linkedin" && d.content.estado !== "PUBLISHED" && (
         <form action={proponerImagen} className="en-linea">
           <input type="hidden" name="contentId" value={d.content.id} />
           <input type="hidden" name="baseVersionId" value={v.id} />
-          <button>Proponer imagen con IA (crea la versión {v.numero + 1})</button>
+          <button>
+            {b.imagen?.titulo.trim() ? "Regenerar imagen con IA" : "Proponer imagen con IA"} (crea la versión {v.numero + 1})
+          </button>
         </form>
       )}
 
