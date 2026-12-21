@@ -11,6 +11,7 @@
     "db:seed": "pnpm --filter @autoria/db seed",
     "db:generate": "pnpm --filter @autoria/db generate",
     "worker": "pnpm --filter @autoria/worker start",
+    "demo": "pnpm --filter @autoria/worker demo",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {

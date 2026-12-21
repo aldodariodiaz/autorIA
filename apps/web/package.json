@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@autoria/contracts": "workspace:*",
+    "@autoria/core": "workspace:*",
     "@autoria/db": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "drizzle-orm": "^0.45.4",

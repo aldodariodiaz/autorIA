@@ -201,6 +201,43 @@ export const contentVersions = pgTable(
   ],
 );
 
+export const decisionAprobacion = pgEnum("decision_aprobacion", ["APPROVED", "REJECTED"]);
+
+/**
+ * Decisión humana sobre una versión concreta. La aprobación autoriza SOLO esa versión (hash),
+ * ese canal y ese perfil; una versión posterior requiere una aprobación nueva.
+ */
+export const approvals = pgTable(
+  "approvals",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull(),
+    contentId: uuid("content_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    hash: text("hash").notNull(),
+    profileId: uuid("profile_id").notNull(),
+    canal: canal("canal").notNull(),
+    decision: decisionAprobacion("decision").notNull(),
+    actor: text("actor").notNull(),
+    nota: text("nota"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.contentId],
+      foreignColumns: [contents.tenantId, contents.id],
+      name: "approvals_content_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.tenantId, t.versionId],
+      foreignColumns: [contentVersions.tenantId, contentVersions.id],
+      name: "approvals_version_fk",
+    }).onDelete("cascade"),
+    index("approvals_content_idx").on(t.tenantId, t.contentId, t.createdAt.desc()),
+  ],
+);
+
+export type Approval = typeof approvals.$inferSelect;
 export type Tenant = typeof tenants.$inferSelect;
 export type Content = typeof contents.$inferSelect;
 export type ContentVersion = typeof contentVersions.$inferSelect;

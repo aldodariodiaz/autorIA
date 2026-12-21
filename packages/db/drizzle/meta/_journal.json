@@ -15,6 +15,13 @@
       "when": 1797819719335,
       "tag": "0001_contenidos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797820271979,
+      "tag": "0002_aprobaciones",
+      "breakpoints": true
     }
   ]
 }

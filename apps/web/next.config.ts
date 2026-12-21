@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 if (existsSync("../../.env")) process.loadEnvFile("../../.env");
 
 const config: NextConfig = {
-  transpilePackages: ["@autoria/contracts", "@autoria/db"],
+  transpilePackages: ["@autoria/ai", "@autoria/contracts", "@autoria/core", "@autoria/db"],
   serverExternalPackages: ["pg"],
   poweredByHeader: false,
 };

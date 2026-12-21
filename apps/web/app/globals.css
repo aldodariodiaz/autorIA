@@ -18,3 +18,42 @@ ul { list-style: none; padding: 0; margin: 0; }
 li { background: #fff; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.5rem; }
 li small { color: var(--gris); }
 .vacio { color: var(--gris); }
+a { color: var(--grafito); }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+.meta { color: var(--gris); font-size: 0.9rem; }
+code { font-size: 0.85em; }
+.estado { font-weight: 600; }
+.estado.PENDING_APPROVAL { color: #9a4a12; }
+.estado.CHANGES_REQUESTED, .estado.REJECTED { color: #b3261e; }
+.estado.APPROVED { color: #1e6b3a; }
+.aviso { padding: 0.6rem 0.9rem; border-radius: 6px; }
+.aviso.ok { background: #e3f1e7; color: #1e4d2b; }
+.aviso.error { background: #fbe4e2; color: #7a1c16; }
+.preview { background: #fff; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.cuerpo { white-space: pre-wrap; line-height: 1.5; }
+.hashtags { color: #0a66c2; }
+.placas { display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; scroll-snap-type: x mandatory; }
+.placa {
+  flex: 0 0 240px; aspect-ratio: 4 / 5; background: var(--grafito); color: var(--marfil);
+  border-radius: 6px; padding: 1rem; display: flex; flex-direction: column; justify-content: center;
+  scroll-snap-align: start; position: relative;
+}
+.placa strong { color: var(--naranja); font-size: 1.15rem; margin-bottom: 0.5rem; }
+.placa .num { position: absolute; top: 0.6rem; right: 0.8rem; font-size: 0.75rem; opacity: 0.7; }
+.revision ul li.bloqueante { border-left: 4px solid #b3261e; }
+.revision ul li.advertencia { border-left: 4px solid #c98a1b; }
+.acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 1rem 0; }
+.rechazo { display: flex; gap: 0.5rem; flex: 1; }
+.rechazo input { flex: 1; }
+button {
+  font: inherit; padding: 0.55rem 1rem; border-radius: 6px; border: 1px solid var(--grafito);
+  background: #fff; color: var(--grafito); cursor: pointer;
+}
+button.primario { background: var(--grafito); color: #fff; border-color: var(--grafito); }
+button.primario:hover { background: #000; }
+input, textarea { font: inherit; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 6px; }
+label { display: block; margin: 0.75rem 0; }
+fieldset { border: 1px solid #ddd; border-radius: 6px; margin: 0.5rem 0; }
+.editor { background: #fff; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+.editor summary { cursor: pointer; font-weight: 600; }
+.historial li { font-size: 0.9rem; }

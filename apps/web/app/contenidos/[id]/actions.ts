@@ -1,0 +1,82 @@
+"use server";
+
+import { BorradorSchema } from "@autoria/contracts";
+import { aprobarVersion, editarContenido, ErrorDominio, obtenerContenido, rechazarVersion } from "@autoria/core";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { sesion } from "@/lib/sesion";
+
+const texto = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+function volver(contentId: string, params: Record<string, string>): never {
+  revalidatePath(`/contenidos/${contentId}`);
+  revalidatePath("/");
+  redirect(`/contenidos/${contentId}?${new URLSearchParams(params)}`);
+}
+
+async function ejecutar(contentId: string, accion: () => Promise<unknown>, ok: string): Promise<never> {
+  try {
+    await accion();
+  } catch (e) {
+    if (e instanceof ErrorDominio) volver(contentId, { error: e.message });
+    throw e;
+  }
+  volver(contentId, { ok });
+}
+
+export async function aprobar(form: FormData): Promise<void> {
+  const contentId = texto(form, "contentId");
+  const { tenantId, actor } = await sesion();
+  await ejecutar(
+    contentId,
+    () => aprobarVersion(db(), tenantId, { versionId: texto(form, "versionId"), hash: texto(form, "hash"), actor }),
+    "Versión aprobada.",
+  );
+}
+
+export async function rechazar(form: FormData): Promise<void> {
+  const contentId = texto(form, "contentId");
+  const { tenantId, actor } = await sesion();
+  await ejecutar(
+    contentId,
+    () =>
+      rechazarVersion(db(), tenantId, {
+        versionId: texto(form, "versionId"),
+        hash: texto(form, "hash"),
+        actor,
+        nota: texto(form, "nota"),
+      }),
+    "Versión rechazada.",
+  );
+}
+
+export async function editar(form: FormData): Promise<void> {
+  const contentId = texto(form, "contentId");
+  const baseVersionId = texto(form, "baseVersionId");
+  const { tenantId, actor } = await sesion();
+  const detalle = await obtenerContenido(db(), tenantId, contentId);
+  const base = detalle?.versiones.find((v) => v.id === baseVersionId);
+  if (!base) volver(contentId, { error: "La versión base ya no existe; recargá la página." });
+
+  const placas = base.borrador.placas.map((p, i) => ({
+    titulo: texto(form, `placa_titulo_${i}`) || p.titulo,
+    texto: texto(form, `placa_texto_${i}`),
+  }));
+  const parsed = BorradorSchema.safeParse({
+    ...base.borrador,
+    cuerpo: texto(form, "cuerpo").replace(/\r\n/g, "\n").trim(),
+    hashtags: texto(form, "hashtags")
+      .split(/[\s,]+/)
+      .map((h) => h.replace(/^#/, ""))
+      .filter(Boolean),
+    placas,
+  });
+  if (!parsed.success) volver(contentId, { error: "El borrador editado no es válido." });
+  const borrador = parsed.data;
+  await ejecutar(
+    contentId,
+    () => editarContenido(db(), tenantId, { contentId, baseVersionId, borrador, actor }),
+    "Nueva versión creada. Revisala y aprobala.",
+  );
+}

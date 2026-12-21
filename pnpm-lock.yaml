@@ -23,6 +23,9 @@ importers:
       '@autoria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@autoria/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@autoria/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -57,12 +60,18 @@ importers:
       '@autoria/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@autoria/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@autoria/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@autoria/db':
         specifier: workspace:*
         version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: ^4.6.0
         version: 4.6.7
