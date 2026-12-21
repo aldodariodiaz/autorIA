@@ -12,6 +12,7 @@
   "dependencies": {
     "@autoria/contracts": "workspace:*",
     "@autoria/db": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
     "react": "^19.3.1",

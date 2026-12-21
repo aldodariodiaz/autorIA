@@ -14,19 +14,34 @@ const lista = (max: number) =>
     .max(max)
     .default([]);
 
+/** Campos del brief sin la versión; se reutiliza como input de la herramienta MCP. */
+export const BriefCamposSchema = z.strictObject({
+  fuente: z.enum(FUENTES).describe("Herramienta desde la que se envía el aporte."),
+  titulo: texto(200).describe("Tópico en una línea, sin nombres de clientes ni empleador."),
+  que_hice: texto(8000).describe("Contexto principal: qué se hizo, probó, descubrió o decidió."),
+  problema: texto(4000).optional().describe("Problema o motivación que originó el trabajo."),
+  decisiones: lista(20).describe("Decisiones técnicas tomadas, una por elemento."),
+  tradeoffs: texto(4000).optional().describe("Ventajas, costos y riesgos de las decisiones."),
+  resultados_reales: texto(4000)
+    .optional()
+    .describe(
+      "SOLO resultados que ocurrieron de verdad y el usuario puede respaldar. Omitir si no hay: el contenido será conceptual. Nunca estimar ni inventar.",
+    ),
+  no_mencionar: lista(50).describe(
+    "Nombres de clientes, empleador, productos propios, personas o datos identificables que aparecen en el contexto y no deben publicarse.",
+  ),
+  angulos_sugeridos: lista(10).describe("Enfoques editoriales posibles para el tema."),
+  canales: z
+    .array(z.enum(CANALES))
+    .min(1)
+    .default([...CANALES])
+    .describe("Canales destino; por defecto ambos."),
+  enlaces: z.array(z.url()).max(20).default([]).describe("URLs públicas de referencia."),
+});
+
 export const BriefSchema = z.strictObject({
   autoria: z.literal(BRIEF_VERSION),
-  fuente: z.enum(FUENTES),
-  titulo: texto(200),
-  que_hice: texto(8000),
-  problema: texto(4000).optional(),
-  decisiones: lista(20),
-  tradeoffs: texto(4000).optional(),
-  resultados_reales: texto(4000).optional(),
-  no_mencionar: lista(50),
-  angulos_sugeridos: lista(10),
-  canales: z.array(z.enum(CANALES)).min(1).default([...CANALES]),
-  enlaces: z.array(z.url()).max(20).default([]),
+  ...BriefCamposSchema.shape,
 });
 
 export type Brief = z.infer<typeof BriefSchema>;

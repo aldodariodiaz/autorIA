@@ -36,7 +36,7 @@ Cambios de esquema: editar `packages/db/src/schema.ts` y correr `pnpm db:generat
 | Aislamiento por tenant e idempotencia de aportes (tests) | hecho |
 | Panel Next.js (lista de aportes), `GET /api/health`, config validada | hecho |
 | `POST /api/contributions` (Bearer token, JSON o YAML, idempotente) | hecho |
-| MCP + skill `/autoria` para Claude Code | pendiente |
+| MCP (`/api/mcp`, herramientas `autoria_enviar_aporte` y `autoria_listar_aportes`) + skill `/autoria` | hecho |
 | Bot de Telegram, generación de borradores | pendiente |
 
 ## Enviar un aporte por API
@@ -49,3 +49,13 @@ curl -X POST http://localhost:3470/api/contributions \
 ```
 
 Respuestas: 201 creado · 200 ya existía · 401 token · 422 brief inválido (lista `problemas`) · 413 > 64 KB.
+
+## Conectar Claude Code
+
+```bash
+claude mcp add --transport http --scope user autoria http://localhost:3470/api/mcp \
+  --header "Authorization: Bearer $AUTORIA_API_TOKEN"
+cp -r integrations/claude-code/skills/autoria ~/.claude/skills/
+```
+
+Desde cualquier sesión: `/autoria` o "mandá esto a AutorIA". El servidor web tiene que estar corriendo.
