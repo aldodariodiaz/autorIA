@@ -42,7 +42,8 @@ Cambios de esquema: editar `packages/db/src/schema.ts` y correr `pnpm db:generat
 | MCP (`/api/mcp`, herramientas `autoria_enviar_aporte` y `autoria_listar_aportes`) + skill `/autoria` | hecho |
 | Worker: generación de borradores LinkedIn (texto) e Instagram (carrusel) con Claude Opus 5.5, revisión determinística (fugas, resultados sin respaldo, límites), versiones inmutables con hash | hecho |
 | Panel de revisión: vista previa LinkedIn/carrusel, edición como nueva versión, aprobar/rechazar ligado a versión+hash, historial | hecho |
-| Calendario y publicación manual asistida | pendiente |
+| Categoría por aporte (extractor IA, editable, filtro en el panel) | hecho |
+| Calendario: aprobación con fecha (ventana), huecos por perfil, aviso por Telegram con el texto listo, marcar publicada | hecho |
 | Bot de Telegram: brief YAML o texto libre (extractor IA detecta no_mencionar), aviso con links al terminar | hecho |
 | Audio en Telegram, MCP con OAuth (claude.ai/ChatGPT) | pendiente |
 

@@ -1,4 +1,4 @@
-import type { Content, KnowledgeItem } from "@autoria/db";
+import type { Content, KnowledgeItem, Publication } from "@autoria/db";
 
 export const fecha = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -14,7 +14,29 @@ export const ETIQUETA_ESTADO: Record<Content["estado"], string> = {
   APPROVED: "Aprobado",
   CHANGES_REQUESTED: "Requiere cambios",
   REJECTED: "Rechazado",
+  PUBLISHED: "Publicado",
 };
+
+export const ETIQUETA_PUBLICACION: Record<Publication["estado"], string> = {
+  SCHEDULED: "Programada",
+  REMINDED: "Avisada, falta publicar",
+  PUBLISHED: "Publicada",
+  CANCELLED: "Cancelada",
+};
+
+export const nombreCanal = (c: Content["canal"]) => (c === "linkedin" ? "LinkedIn" : "Instagram");
+
+/** Fecha legible en la zona del perfil, p. ej. "mar 23/12 09:00". */
+export const fechaEn = (d: Date, zona: string) =>
+  new Intl.DateTimeFormat("es-AR", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: zona,
+  }).format(d);
 
 export const ETIQUETA_APORTE: Record<KnowledgeItem["estado"], string> = {
   RECEIVED: "En cola",

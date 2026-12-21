@@ -23,6 +23,7 @@ export async function registrarAporte(
       textoOriginal: opciones.textoOriginal,
       requiereExtraccion: opciones.requiereExtraccion ?? false,
       origen: opciones.origen,
+      categoria: brief.categoria ?? null,
     })
     .onConflictDoNothing({ target: [knowledgeItems.tenantId, knowledgeItems.briefHash] })
     .returning();

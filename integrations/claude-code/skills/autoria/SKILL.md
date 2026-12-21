@@ -19,6 +19,7 @@ AutorIA convierte conocimiento profesional real en borradores editoriales que el
    - `no_mencionar`: todo nombre de cliente, empleador, producto/emprendimiento propio, persona, repositorio privado, dominio interno o dato identificable que aparezca en el contexto.
    - `angulos_sugeridos`: 1 a 3 enfoques editoriales.
    - `canales`: ambos salvo que el usuario diga otra cosa.
+   - `categoria`: una de novedades, arquitectura, innovacion, soluciones, experimentacion, reflexiones, conocimiento, negocio, iot_infraestructura.
 3. Mostrale al usuario el brief resumido (título, resultados_reales, no_mencionar) y pedí confirmación. Si falta contexto clave, preguntá en vez de completar con suposiciones.
 4. Enviá con `autoria_enviar_aporte`. Si querés evitar duplicados, consultá antes `autoria_listar_aportes`.
 5. Informá el resultado en una línea. Recordá que enviar **no publica**: genera borradores pendientes de aprobación.

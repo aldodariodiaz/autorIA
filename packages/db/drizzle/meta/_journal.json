@@ -36,6 +36,13 @@
       "when": 1797864878372,
       "tag": "0004_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797878592521,
+      "tag": "0005_calendario",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,22 @@
-import type { Borrador } from "@autoria/contracts";
-import { obtenerContenido } from "@autoria/core";
+import { CATEGORIAS, ETIQUETA_CATEGORIA, type Borrador } from "@autoria/contracts";
+import { aLocal, obtenerContenido, sugerirHueco, ultimaCategoriaPublicada } from "@autoria/core";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { fecha, ETIQUETA_ESTADO } from "@/lib/formato";
+import { ETIQUETA_ESTADO, ETIQUETA_PUBLICACION, fecha, fechaEn, nombreCanal } from "@/lib/formato";
 import { sesion } from "@/lib/sesion";
-import { aprobar, editar, rechazar } from "./actions";
+import { aprobar, categoria, desprogramar, editar, publicada, rechazar } from "./actions";
+
+/** Campos ocultos que atan la decisión a la versión exacta que se está viendo. */
+function Version({ contentId, versionId, hash }: { contentId: string; versionId: string; hash: string }) {
+  return (
+    <>
+      <input type="hidden" name="contentId" value={contentId} />
+      <input type="hidden" name="versionId" value={versionId} />
+      <input type="hidden" name="hash" value={hash} />
+    </>
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +66,24 @@ export default async function Contenido({
   const v = d.versiones[0]!;
   const b = v.borrador;
   const decidible = d.content.estado === "PENDING_APPROVAL" && v.revision.bloqueantes.length === 0;
+  const zona = d.perfil.zonaHoraria;
+  const pub = d.publicacion;
+  const activa = pub && (pub.estado === "SCHEDULED" || pub.estado === "REMINDED") ? pub : null;
+  const programable = decidible || (d.content.estado === "APPROVED" && d.aprobacionVigente !== null);
+  const hueco = programable ? await sugerirHueco(db(), tenantId, d.content.id) : null;
+  const ultimaCategoria = programable ? await ultimaCategoriaPublicada(db(), tenantId, d.perfil.id) : null;
+  const repiteCategoria = Boolean(d.aporte.categoria && ultimaCategoria === d.aporte.categoria && !activa);
+  const campoFecha = (
+    <label className="fecha">
+      Publicar el ({zona.split("/").pop()?.replace(/_/g, " ")})
+      <input
+        type="datetime-local"
+        name="programada"
+        required
+        defaultValue={aLocal(activa?.programadaPara ?? hueco ?? new Date(Date.now() + 3_600_000), zona)}
+      />
+    </label>
+  );
 
   return (
     <main>
@@ -64,16 +93,84 @@ export default async function Contenido({
       <h1>{d.aporte.titulo}</h1>
       <p className="meta">
         <span className={`estado ${d.content.estado}`}>{ETIQUETA_ESTADO[d.content.estado]}</span> ·{" "}
-        {d.content.canal === "linkedin" ? "LinkedIn" : "Instagram"} · {d.content.formato} · versión {v.numero} (
+        {nombreCanal(d.content.canal)} ({d.perfil.nombre}) · {d.content.formato} · versión {v.numero} (
         {v.autor === "IA" ? `IA, ${v.modelo}` : "editada"}) · hash <code>{v.hash.slice(0, 10)}</code>
       </p>
+      <form action={categoria} className="categoria">
+        <input type="hidden" name="contentId" value={d.content.id} />
+        <input type="hidden" name="aporteId" value={d.aporte.id} />
+        <label>
+          Categoría
+          <select name="categoria" defaultValue={d.aporte.categoria ?? ""}>
+            <option value="">Sin categoría</option>
+            {CATEGORIAS.map((c) => (
+              <option key={c} value={c}>
+                {ETIQUETA_CATEGORIA[c]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button>Guardar</button>
+      </form>
       {ok && <p className="aviso ok">{ok}</p>}
       {error && <p className="aviso error">{error}</p>}
       {d.aprobacionVigente && (
         <p className="aviso ok">
-          Aprobada por {d.aprobacionVigente.actor} el {fecha.format(d.aprobacionVigente.createdAt)}. Solo esta versión
-          está autorizada.
+          Aprobada por {d.aprobacionVigente.actor} el {fecha.format(d.aprobacionVigente.createdAt)}
+          {d.aprobacionVigente.programadaPara ? ` para publicar el ${fechaEn(d.aprobacionVigente.programadaPara, zona)}` : ""}
+          . Solo esta versión está autorizada.
         </p>
+      )}
+
+      {pub && pub.estado === "PUBLISHED" && (
+        <p className="aviso ok">
+          Publicada el {fechaEn(pub.publicadaEn!, zona)}
+          {pub.url ? (
+            <>
+              {" "}
+              · <a href={pub.url}>ver publicación</a>
+            </>
+          ) : null}
+          .
+        </p>
+      )}
+
+      {activa && (
+        <section className="publicacion">
+          <h2>
+            {ETIQUETA_PUBLICACION[activa.estado]}: {fechaEn(activa.programadaPara, zona)}
+          </h2>
+          <form action={publicada} className="en-linea">
+            <input type="hidden" name="contentId" value={d.content.id} />
+            <input type="hidden" name="publicacionId" value={activa.id} />
+            <input name="url" placeholder="Enlace a la publicación (opcional)" />
+            <button className="primario">Ya la publiqué</button>
+          </form>
+          <details>
+            <summary>Reprogramar o quitar del calendario</summary>
+            <form action={aprobar} className="en-linea">
+              <Version contentId={d.content.id} versionId={v.id} hash={v.hash} />
+              {campoFecha}
+              <button>Reprogramar (reaprueba esta versión)</button>
+            </form>
+            <form action={desprogramar}>
+              <input type="hidden" name="contentId" value={d.content.id} />
+              <input type="hidden" name="publicacionId" value={activa.id} />
+              <button>Quitar del calendario</button>
+            </form>
+          </details>
+        </section>
+      )}
+
+      {!activa && d.content.estado === "APPROVED" && d.aprobacionVigente && (
+        <section className="publicacion">
+          <h2>Aprobada sin fecha</h2>
+          <form action={aprobar} className="en-linea">
+            <Version contentId={d.content.id} versionId={v.id} hash={v.hash} />
+            {campoFecha}
+            <button className="primario">Programar</button>
+          </form>
+        </section>
       )}
 
       {d.content.canal === "linkedin" ? <PreviewLinkedIn b={b} /> : <PreviewInstagram b={b} />}
@@ -104,22 +201,26 @@ export default async function Contenido({
 
       {decidible && (
         <section className="acciones">
-          <form action={aprobar}>
-            <input type="hidden" name="contentId" value={d.content.id} />
-            <input type="hidden" name="versionId" value={v.id} />
-            <input type="hidden" name="hash" value={v.hash} />
-            <button className="primario">Aprobar versión {v.numero}</button>
+          <form action={aprobar} className="en-linea">
+            <Version contentId={d.content.id} versionId={v.id} hash={v.hash} />
+            {campoFecha}
+            <button className="primario">Aprobar versión {v.numero} y programar</button>
           </form>
+          {repiteCategoria && (
+            <p className="nota">
+              La publicación anterior de este perfil también es de {ETIQUETA_CATEGORIA[d.aporte.categoria!]}: quizás
+              convenga otra fecha o intercalar otro tema.
+            </p>
+          )}
           <form action={rechazar} className="rechazo">
-            <input type="hidden" name="contentId" value={d.content.id} />
-            <input type="hidden" name="versionId" value={v.id} />
-            <input type="hidden" name="hash" value={v.hash} />
+            <Version contentId={d.content.id} versionId={v.id} hash={v.hash} />
             <input name="nota" placeholder="Motivo (opcional)" />
             <button>Rechazar</button>
           </form>
         </section>
       )}
 
+      {d.content.estado !== "PUBLISHED" && (
       <details className="editor" open={d.content.estado === "CHANGES_REQUESTED"}>
         <summary>Editar (crea la versión {v.numero + 1})</summary>
         <form action={editar}>
@@ -143,6 +244,7 @@ export default async function Contenido({
           <button>Guardar como nueva versión</button>
         </form>
       </details>
+      )}
 
       <section>
         <h2>Historial</h2>
@@ -157,6 +259,7 @@ export default async function Contenido({
             <li key={x.id}>
               {x.decision === "APPROVED" ? "Aprobó" : "Rechazó"} {x.actor} ·{" "}
               v{d.versiones.find((y) => y.id === x.versionId)?.numero} · {fecha.format(x.createdAt)}
+              {x.programadaPara ? ` · para el ${fechaEn(x.programadaPara, zona)}` : ""}
               {x.nota ? ` · «${x.nota}»` : ""}
             </li>
           ))}

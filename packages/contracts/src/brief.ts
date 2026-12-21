@@ -7,6 +7,32 @@ export const BRIEF_VERSION = 1 as const;
 export const FUENTES = ["telegram", "claude-code", "claude", "chatgpt", "orca", "panel", "otro"] as const;
 export const CANALES = ["linkedin", "instagram"] as const;
 
+/** Categorías editoriales (docs/AUTORIA.md). */
+export const CATEGORIAS = [
+  "novedades",
+  "arquitectura",
+  "innovacion",
+  "soluciones",
+  "experimentacion",
+  "reflexiones",
+  "conocimiento",
+  "negocio",
+  "iot_infraestructura",
+] as const;
+export type Categoria = (typeof CATEGORIAS)[number];
+
+export const ETIQUETA_CATEGORIA: Record<Categoria, string> = {
+  novedades: "Novedades",
+  arquitectura: "Arquitectura",
+  innovacion: "Innovación",
+  soluciones: "Soluciones",
+  experimentacion: "Experimentación",
+  reflexiones: "Reflexiones",
+  conocimiento: "Conocimiento",
+  negocio: "Negocio",
+  iot_infraestructura: "IoT e infraestructura",
+};
+
 const texto = (max: number) => z.string().trim().min(1).max(max);
 const lista = (max: number) =>
   z
@@ -31,6 +57,12 @@ export const BriefCamposSchema = z.strictObject({
     "Nombres de clientes, empleador, productos propios, personas o datos identificables que aparecen en el contexto y no deben publicarse.",
   ),
   angulos_sugeridos: lista(10).describe("Enfoques editoriales posibles para el tema."),
+  categoria: z
+    .enum(CATEGORIAS)
+    .optional()
+    .describe(
+      "Categoría editorial: novedades (algo nuevo del ecosistema), arquitectura, innovacion, soluciones (problema resuelto), experimentacion, reflexiones, conocimiento (conceptos y fundamentos), negocio, iot_infraestructura.",
+    ),
   canales: z
     .array(z.enum(CANALES))
     .min(1)

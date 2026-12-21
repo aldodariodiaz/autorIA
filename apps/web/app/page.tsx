@@ -1,15 +1,22 @@
-import { listarContenidos } from "@autoria/core";
+import { CATEGORIAS, ETIQUETA_CATEGORIA, type Categoria } from "@autoria/contracts";
+import { listarCalendario, listarContenidos } from "@autoria/core";
 import { listarAportes } from "@autoria/db";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { ETIQUETA_APORTE, ETIQUETA_ESTADO, fecha } from "@/lib/formato";
+import { ETIQUETA_APORTE, ETIQUETA_ESTADO, fecha, fechaEn, nombreCanal } from "@/lib/formato";
 import { sesion } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
-export default async function Inicio() {
+const etiqueta = (c: Categoria | null) => (c ? ETIQUETA_CATEGORIA[c] : "Sin categoría");
+
+export default async function Inicio({ searchParams }: { searchParams: Promise<{ categoria?: string }> }) {
+  const { categoria } = await searchParams;
+  const filtro = (CATEGORIAS as readonly string[]).includes(categoria ?? "") ? (categoria as Categoria) : null;
   const { tenantId } = await sesion();
-  const aportes = await listarAportes(db(), tenantId, { limite: 20 });
+  const todos = await listarAportes(db(), tenantId, { limite: filtro ? 200 : 20 });
+  const aportes = filtro ? todos.filter((a) => a.categoria === filtro) : todos;
+  const proximas = (await listarCalendario(db(), tenantId)).filter((f) => f.estado !== "PUBLISHED").slice(0, 3);
   const contenidos = await listarContenidos(db(), tenantId, { aporteIds: aportes.map((a) => a.id) });
   const pendientes = contenidos.filter((c) => c.estado === "PENDING_APPROVAL" || c.estado === "CHANGES_REQUESTED");
 
@@ -18,6 +25,26 @@ export default async function Inicio() {
       <h1>
         Autor<span>IA</span>
       </h1>
+      <nav className="nav">
+        <Link href="/calendario">Calendario</Link>
+      </nav>
+
+      {proximas.length > 0 && (
+        <>
+          <h2>Próximas publicaciones</h2>
+          <ul>
+            {proximas.map((f) => (
+              <li key={f.id}>
+                <small>
+                  {fechaEn(f.programadaPara, f.zonaHoraria)} · {nombreCanal(f.canal)}
+                </small>
+                <br />
+                <Link href={`/contenidos/${f.contentId}`}>{f.titulo}</Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2>Para revisar ({pendientes.length})</h2>
       {pendientes.length === 0 ? (
@@ -31,7 +58,7 @@ export default async function Inicio() {
               </Link>
               <br />
               <small>
-                {c.canal === "linkedin" ? "LinkedIn" : "Instagram"} ·{" "}
+                {nombreCanal(c.canal)} · {etiqueta(c.categoria)} ·{" "}
                 <span className={`estado ${c.estado}`}>{ETIQUETA_ESTADO[c.estado]}</span>
               </small>
             </li>
@@ -39,7 +66,17 @@ export default async function Inicio() {
         </ul>
       )}
 
-      <h2>Aportes recientes</h2>
+      <h2>{filtro ? `Aportes: ${ETIQUETA_CATEGORIA[filtro]}` : "Aportes recientes"}</h2>
+      <nav className="filtros">
+        <Link href="/" className={filtro ? undefined : "activo"}>
+          Todas
+        </Link>
+        {CATEGORIAS.map((c) => (
+          <Link key={c} href={`/?categoria=${c}`} className={filtro === c ? "activo" : undefined}>
+            {ETIQUETA_CATEGORIA[c]}
+          </Link>
+        ))}
+      </nav>
       {aportes.length === 0 ? (
         <p className="vacio">Todavía no hay aportes. Mandá uno con /autoria desde Claude Code.</p>
       ) : (
@@ -49,7 +86,7 @@ export default async function Inicio() {
               <strong>{a.titulo}</strong>
               <br />
               <small>
-                {a.fuente} · {ETIQUETA_APORTE[a.estado]} · {fecha.format(a.recibidoEn)}
+                {a.fuente} · {etiqueta(a.categoria)} · {ETIQUETA_APORTE[a.estado]} · {fecha.format(a.recibidoEn)}
                 {a.ultimoError ? ` · ${a.ultimoError.slice(0, 120)}` : ""}
               </small>
               {contenidos
@@ -59,7 +96,7 @@ export default async function Inicio() {
                     <small>
                       →{" "}
                       <Link href={`/contenidos/${c.id}`}>
-                        {c.canal === "linkedin" ? "LinkedIn" : "Instagram"}: {ETIQUETA_ESTADO[c.estado]}
+                        {nombreCanal(c.canal)}: {ETIQUETA_ESTADO[c.estado]}
                       </Link>
                     </small>
                   </div>

@@ -168,7 +168,7 @@ async function extraerBrief(db: Db, item: KnowledgeItem, extractor: Extractor | 
   const completo = { ...brief, canales: item.brief.canales };
   const [actualizado] = await db
     .update(knowledgeItems)
-    .set({ brief: completo, titulo: completo.titulo, requiereExtraccion: false })
+    .set({ brief: completo, titulo: completo.titulo, categoria: completo.categoria ?? null, requiereExtraccion: false })
     .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)))
     .returning();
   return actualizado!;

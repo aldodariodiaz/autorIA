@@ -1,13 +1,17 @@
-import { BorradorSchema, hashCanonico, type Borrador } from "@autoria/contracts";
+import { BorradorSchema, hashCanonico, type Borrador, type Categoria } from "@autoria/contracts";
 import {
   approvals,
   contents,
   contentVersions,
+  editorialProfiles,
   knowledgeItems,
+  publications,
   type Approval,
   type Content,
   type ContentVersion,
   type Db,
+  type EditorialProfile,
+  type Publication,
 } from "@autoria/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { revisarBorrador } from "./revision.ts";
@@ -47,19 +51,37 @@ async function bloquearContenido(tx: Tx, tenantId: string, contentId: string): P
 
 export type ContenidoDetalle = {
   content: Content;
-  aporte: { id: string; titulo: string };
+  aporte: { id: string; titulo: string; categoria: Categoria | null };
+  perfil: Pick<EditorialProfile, "id" | "nombre" | "zonaHoraria" | "horarios">;
   versiones: ContentVersion[];
   decisiones: Approval[];
   aprobacionVigente: Approval | null;
+  /** Última publicación (activa, publicada o cancelada), si hubo. */
+  publicacion: Publication | null;
 };
 
 export async function obtenerContenido(db: Db, tenantId: string, contentId: string): Promise<ContenidoDetalle | null> {
   const [fila] = await db
-    .select({ content: contents, aporteId: knowledgeItems.id, titulo: knowledgeItems.titulo })
+    .select({
+      content: contents,
+      aporteId: knowledgeItems.id,
+      titulo: knowledgeItems.titulo,
+      categoria: knowledgeItems.categoria,
+      perfil: {
+        id: editorialProfiles.id,
+        nombre: editorialProfiles.nombre,
+        zonaHoraria: editorialProfiles.zonaHoraria,
+        horarios: editorialProfiles.horarios,
+      },
+    })
     .from(contents)
     .innerJoin(
       knowledgeItems,
       and(eq(knowledgeItems.tenantId, contents.tenantId), eq(knowledgeItems.id, contents.knowledgeItemId)),
+    )
+    .innerJoin(
+      editorialProfiles,
+      and(eq(editorialProfiles.tenantId, contents.tenantId), eq(editorialProfiles.id, contents.profileId)),
     )
     .where(and(eq(contents.tenantId, tenantId), eq(contents.id, contentId)));
   if (!fila) return null;
@@ -73,12 +95,20 @@ export async function obtenerContenido(db: Db, tenantId: string, contentId: stri
     .from(approvals)
     .where(and(eq(approvals.tenantId, tenantId), eq(approvals.contentId, contentId)))
     .orderBy(desc(approvals.createdAt));
+  const [publicacion] = await db
+    .select()
+    .from(publications)
+    .where(and(eq(publications.tenantId, tenantId), eq(publications.contentId, contentId)))
+    .orderBy(desc(publications.createdAt))
+    .limit(1);
   return {
     content: fila.content,
-    aporte: { id: fila.aporteId, titulo: fila.titulo },
+    aporte: { id: fila.aporteId, titulo: fila.titulo, categoria: fila.categoria },
+    perfil: fila.perfil,
     versiones,
     decisiones,
     aprobacionVigente: calcularVigente(fila.content, versiones[0], decisiones[0]),
+    publicacion: publicacion ?? null,
   };
 }
 
@@ -89,7 +119,7 @@ function calcularVigente(
 ): Approval | null {
   if (!ultima || !ultimaDecision) return null;
   const vigente =
-    content.estado === "APPROVED" &&
+    (content.estado === "APPROVED" || content.estado === "PUBLISHED") &&
     ultimaDecision.decision === "APPROVED" &&
     ultimaDecision.versionId === ultima.id &&
     ultimaDecision.hash === ultima.hash &&
@@ -113,6 +143,7 @@ export type FilaContenido = {
   estado: Content["estado"];
   aporteId: string;
   titulo: string;
+  categoria: Categoria | null;
   actualizado: Date;
 };
 
@@ -132,6 +163,7 @@ export async function listarContenidos(
       estado: contents.estado,
       aporteId: knowledgeItems.id,
       titulo: knowledgeItems.titulo,
+      categoria: knowledgeItems.categoria,
       actualizado: contents.updatedAt,
     })
     .from(contents)
@@ -159,6 +191,7 @@ export async function editarContenido(
 
   return db.transaction(async (tx) => {
     const content = await bloquearContenido(tx, tenantId, entrada.contentId);
+    if (content.estado === "PUBLISHED") throw new ErrorDominio("NO_APROBABLE", "El contenido ya fue publicado");
     const ultima = await ultimaVersion(tx, tenantId, content.id);
     if (!ultima || ultima.id !== entrada.baseVersionId) {
       throw new ErrorDominio("CONFLICTO", "El contenido cambió mientras editabas; recargá y volvé a intentar");
@@ -190,14 +223,31 @@ export async function editarContenido(
       .update(contents)
       .set({ estado: revision.bloqueantes.length ? "CHANGES_REQUESTED" : "PENDING_APPROVAL" })
       .where(and(eq(contents.tenantId, tenantId), eq(contents.id, content.id)));
+    await cancelarActivas(tx, tenantId, content.id, "Contenido editado: requiere una aprobación nueva");
     return nueva!;
   });
 }
 
+/** Cancela la publicación activa del contenido (si hay). */
+export async function cancelarActivas(tx: Db | Tx, tenantId: string, contentId: string, motivo: string): Promise<void> {
+  await tx
+    .update(publications)
+    .set({ estado: "CANCELLED", motivo })
+    .where(
+      and(
+        eq(publications.tenantId, tenantId),
+        eq(publications.contentId, contentId),
+        inArray(publications.estado, ["SCHEDULED", "REMINDED"]),
+      ),
+    );
+}
+
+type EntradaDecision = { versionId: string; hash: string; actor: string; nota?: string };
+
 async function decidir(
   db: Db,
   tenantId: string,
-  entrada: { versionId: string; hash: string; actor: string; nota?: string },
+  entrada: EntradaDecision & { programadaPara?: Date },
   decision: "APPROVED" | "REJECTED",
 ): Promise<Approval> {
   return db.transaction(async (tx) => {
@@ -215,16 +265,38 @@ async function decidir(
     if (entrada.hash !== version.hash || version.hash !== hashCanonico(version.borrador)) {
       throw new ErrorDominio("HASH_DISTINTO", "La versión no coincide con la que revisaste");
     }
+    if (content.estado === "PUBLISHED") throw new ErrorDominio("NO_APROBABLE", "El contenido ya fue publicado");
     if (decision === "APPROVED") {
-      if (content.estado !== "PENDING_APPROVAL") {
+      // APPROVED → APPROVED: reaprobación de la misma versión con otra ventana (reprogramar).
+      if (content.estado !== "PENDING_APPROVAL" && content.estado !== "APPROVED") {
         throw new ErrorDominio("NO_APROBABLE", `No se puede aprobar un contenido en estado ${content.estado}`);
       }
       if (version.revision.bloqueantes.length) {
         throw new ErrorDominio("NO_APROBABLE", "La versión tiene bloqueantes de revisión");
       }
+      if (entrada.programadaPara && entrada.programadaPara.getTime() < Date.now() - 60_000) {
+        throw new ErrorDominio("INVALIDO", "La fecha de publicación ya pasó");
+      }
+      if (content.estado === "APPROVED") {
+        const [previa] = await tx
+          .select({ programadaPara: approvals.programadaPara })
+          .from(approvals)
+          .where(and(eq(approvals.tenantId, tenantId), eq(approvals.contentId, content.id)))
+          .orderBy(desc(approvals.createdAt))
+          .limit(1);
+        if (!entrada.programadaPara || previa?.programadaPara?.getTime() === entrada.programadaPara.getTime()) {
+          throw new ErrorDominio("NO_APROBABLE", "Ya está aprobada; para reprogramar elegí otra fecha");
+        }
+      }
     } else if (content.estado === "REJECTED") {
       throw new ErrorDominio("NO_APROBABLE", "El contenido ya está rechazado");
     }
+    await cancelarActivas(
+      tx,
+      tenantId,
+      content.id,
+      decision === "APPROVED" ? "Reemplazada por una aprobación nueva" : "Contenido rechazado",
+    );
 
     const [aprobacion] = await tx
       .insert(approvals)
@@ -238,24 +310,32 @@ async function decidir(
         decision,
         actor: entrada.actor,
         nota: entrada.nota?.trim() || null,
+        programadaPara: decision === "APPROVED" ? (entrada.programadaPara ?? null) : null,
       })
       .returning();
     await tx
       .update(contents)
       .set({ estado: decision === "APPROVED" ? "APPROVED" : "REJECTED" })
       .where(and(eq(contents.tenantId, tenantId), eq(contents.id, content.id)));
+    if (decision === "APPROVED" && entrada.programadaPara) {
+      await tx.insert(publications).values({
+        tenantId,
+        contentId: content.id,
+        approvalId: aprobacion!.id,
+        versionId: version.id,
+        hash: version.hash,
+        profileId: content.profileId,
+        canal: content.canal,
+        programadaPara: entrada.programadaPara,
+      });
+    }
     return aprobacion!;
   });
 }
 
-export const aprobarVersion = (
-  db: Db,
-  tenantId: string,
-  entrada: { versionId: string; hash: string; actor: string; nota?: string },
-) => decidir(db, tenantId, entrada, "APPROVED");
+/** Aprueba la versión; con `programadaPara`, la aprobación autoriza esa ventana y crea la publicación. */
+export const aprobarVersion = (db: Db, tenantId: string, entrada: EntradaDecision & { programadaPara?: Date }) =>
+  decidir(db, tenantId, entrada, "APPROVED");
 
-export const rechazarVersion = (
-  db: Db,
-  tenantId: string,
-  entrada: { versionId: string; hash: string; actor: string; nota?: string },
-) => decidir(db, tenantId, entrada, "REJECTED");
+export const rechazarVersion = (db: Db, tenantId: string, entrada: EntradaDecision) =>
+  decidir(db, tenantId, entrada, "REJECTED");

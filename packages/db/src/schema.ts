@@ -1,4 +1,4 @@
-import { CANALES, FORMATOS, FUENTES, type Borrador, type Brief } from "@autoria/contracts";
+import { CANALES, FORMATOS, FUENTES, type Borrador, type Brief, type Categoria } from "@autoria/contracts";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -68,6 +69,9 @@ export const memberships = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
 );
 
+/** Hueco semanal de publicación en la zona horaria del perfil. dia: 0 = domingo … 6 = sábado. */
+export type Horario = { dia: number; hora: string };
+
 export const editorialProfiles = pgTable(
   "editorial_profiles",
   {
@@ -83,6 +87,7 @@ export const editorialProfiles = pgTable(
     restricciones: jsonb("restricciones").$type<string[]>().notNull().default([]),
     postsPorSemana: integer("posts_por_semana").notNull(),
     zonaHoraria: text("zona_horaria").notNull().default("America/Argentina/Mendoza"),
+    horarios: jsonb("horarios").$type<Horario[]>().notNull().default([]),
     brandKit: jsonb("brand_kit").$type<{ identidadVisual?: string }>().notNull().default({}),
     estado: estadoEntidad("estado").notNull().default("ACTIVE"),
     ...timestamps(),
@@ -115,7 +120,7 @@ export const knowledgeItems = pgTable(
     /** Canal por el que llegó, para notificar el resultado (p. ej. chat de Telegram). */
     origen: jsonb("origen").$type<OrigenAporte>(),
     resumenSanitizado: text("resumen_sanitizado"),
-    categoria: text("categoria"),
+    categoria: text("categoria").$type<Categoria>(),
     sensibilidad: sensibilidad("sensibilidad"),
     estado: estadoConocimiento("estado").notNull().default("RECEIVED"),
     intentos: integer("intentos").notNull().default(0),
@@ -141,6 +146,7 @@ export const estadoContenido = pgEnum("estado_contenido", [
   "APPROVED",
   "CHANGES_REQUESTED",
   "REJECTED",
+  "PUBLISHED",
 ]);
 export const autorVersion = pgEnum("autor_version", ["IA", "HUMANO"]);
 
@@ -229,6 +235,8 @@ export const approvals = pgTable(
     decision: decisionAprobacion("decision").notNull(),
     actor: text("actor").notNull(),
     nota: text("nota"),
+    /** Ventana autorizada: la aprobación vale para publicar en esta fecha (cambiarla exige aprobar de nuevo). */
+    programadaPara: timestamp("programada_para", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -246,7 +254,57 @@ export const approvals = pgTable(
   ],
 );
 
+export const estadoPublicacion = pgEnum("estado_publicacion", ["SCHEDULED", "REMINDED", "PUBLISHED", "CANCELLED"]);
+
+/**
+ * Publicación programada de una versión aprobada. Nace con la aprobación (misma ventana) y se
+ * cancela si la aprobación deja de estar vigente. v0: publicación manual asistida.
+ */
+export const publications = pgTable(
+  "publications",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull(),
+    contentId: uuid("content_id").notNull(),
+    approvalId: uuid("approval_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    hash: text("hash").notNull(),
+    profileId: uuid("profile_id").notNull(),
+    canal: canal("canal").notNull(),
+    programadaPara: timestamp("programada_para", { withTimezone: true }).notNull(),
+    estado: estadoPublicacion("estado").notNull().default("SCHEDULED"),
+    recordadaEn: timestamp("recordada_en", { withTimezone: true }),
+    publicadaEn: timestamp("publicada_en", { withTimezone: true }),
+    url: text("url"),
+    actor: text("actor"),
+    motivo: text("motivo"),
+    ...timestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.contentId],
+      foreignColumns: [contents.tenantId, contents.id],
+      name: "publications_content_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [editorialProfiles.tenantId, editorialProfiles.id],
+      name: "publications_profile_fk",
+    }),
+    foreignKey({ columns: [t.approvalId], foreignColumns: [approvals.id], name: "publications_approval_fk" }).onDelete(
+      "cascade",
+    ),
+    unique("publications_approval_uq").on(t.approvalId),
+    // Una sola publicación activa por contenido.
+    uniqueIndex("publications_activa_uq")
+      .on(t.tenantId, t.contentId)
+      .where(sql`estado IN ('SCHEDULED', 'REMINDED')`),
+    index("publications_pendientes_idx").on(t.estado, t.programadaPara),
+  ],
+);
+
 export type Approval = typeof approvals.$inferSelect;
+export type Publication = typeof publications.$inferSelect;
 export type Tenant = typeof tenants.$inferSelect;
 export type Content = typeof contents.$inferSelect;
 export type ContentVersion = typeof contentVersions.$inferSelect;

@@ -57,3 +57,20 @@ fieldset { border: 1px solid #ddd; border-radius: 6px; margin: 0.5rem 0; }
 .editor { background: #fff; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
 .editor summary { cursor: pointer; font-weight: 600; }
 .historial li { font-size: 0.9rem; }
+.estado.PUBLISHED { color: #0f3d36; }
+.nav, .filtros { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0 0 1rem; font-size: 0.9rem; }
+.filtros a { color: var(--gris); text-decoration: none; }
+.filtros a.activo { color: var(--grafito); font-weight: 600; text-decoration: underline; }
+.categoria { display: flex; gap: 0.5rem; align-items: flex-end; margin: 0.5rem 0 1rem; }
+.categoria label { margin: 0; flex: 1; font-size: 0.9rem; color: var(--gris); }
+select { font: inherit; width: 100%; padding: 0.45rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+.en-linea { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin: 0.5rem 0; }
+.en-linea input[name="url"] { flex: 1; min-width: 12rem; width: auto; }
+.fecha { margin: 0; font-size: 0.9rem; color: var(--gris); }
+.fecha input { color: var(--grafito); }
+.publicacion { background: #fff; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+.publicacion h2 { margin-top: 0; }
+.publicacion details { margin-top: 0.75rem; }
+.publicacion summary { cursor: pointer; color: var(--gris); }
+.nota { font-size: 0.85rem; color: #9a4a12; margin: 0.4rem 0; }
+li.vencida { border-left: 4px solid #c98a1b; }

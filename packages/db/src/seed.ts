@@ -11,6 +11,17 @@ Tipografía: Hanken Grotesk (títulos en 600, nunca más pesado); JetBrains Mono
 Prohibido: degradados, neón, glassmorphism, emojis como íconos, íconos de cerebros, robots, chips o circuitos.
 Íconos de trazo lineal 1.5–2 px y esquinas rectas. Diagramas con líneas rectas a 90°, nodos rectangulares, conectores Niebla/Pino y el nodo destacado en Señal. Marcador propio: cuadrado pequeño en Señal como viñeta.`;
 
+/** Huecos por defecto (hora de Mendoza): LinkedIn mar/jue 9:00; Instagram lun/mié/vie 19:00. */
+export const HORARIOS_LINKEDIN = [
+  { dia: 2, hora: "09:00" },
+  { dia: 4, hora: "09:00" },
+];
+export const HORARIOS_INSTAGRAM = [
+  { dia: 1, hora: "19:00" },
+  { dia: 3, hora: "19:00" },
+  { dia: 5, hora: "19:00" },
+];
+
 /** Siembra el tenant personal (v0) con sus dos perfiles editoriales. Idempotente. */
 export async function sembrar(db: Db, ownerEmail: string): Promise<{ tenantId: string }> {
   return db.transaction(async (tx) => {
@@ -39,6 +50,7 @@ export async function sembrar(db: Db, ownerEmail: string): Promise<{ tenantId: s
           objetivos: ["Autoridad técnica"],
           restricciones: ["No revelar empleador, clientes ni emprendimientos propios."],
           postsPorSemana: 2,
+          horarios: HORARIOS_LINKEDIN,
         },
         {
           tenantId: tenant.id,
@@ -49,6 +61,7 @@ export async function sembrar(db: Db, ownerEmail: string): Promise<{ tenantId: s
           objetivos: ["Presencia de marca Didatic"],
           restricciones: ["No revelar casos de clientes sin permiso."],
           postsPorSemana: 3,
+          horarios: HORARIOS_INSTAGRAM,
           brandKit: { identidadVisual: IDENTIDAD_VISUAL_DIDATIC },
         },
       ])

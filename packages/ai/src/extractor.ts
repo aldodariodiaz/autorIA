@@ -1,11 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { BRIEF_VERSION, validarBrief, type Brief } from "@autoria/contracts";
+import { BRIEF_VERSION, CATEGORIAS, validarBrief, type Brief } from "@autoria/contracts";
 import { z } from "zod";
 import { MODELO_REDACTOR } from "./claude.ts";
 import { ErrorRedaccion } from "./redactor.ts";
 
-export const PROMPT_EXTRACTOR_VERSION = "extractor@1";
+export const PROMPT_EXTRACTOR_VERSION = "extractor@2";
 
 /** Salida estructurada: todos los campos obligatorios; "" o [] cuando no aplica. */
 export const ExtraccionSchema = z.object({
@@ -21,6 +21,7 @@ export const ExtraccionSchema = z.object({
     .array(z.string())
     .describe("Nombres de clientes, empresas, empleador, productos propios, personas o datos identificables del texto."),
   angulos_sugeridos: z.array(z.string()),
+  categoria: z.enum(CATEGORIAS).describe("Categoría editorial que mejor describe el tema."),
 });
 
 export const SYSTEM_EXTRACTOR = `Convertís notas sueltas de un profesional (texto propio o pegado desde otra IA) en un brief estructurado para AutorIA.
@@ -32,6 +33,7 @@ Reglas:
 - resultados_reales: solo lo que el texto afirma que ocurrió (resultados, números medidos). Si no hay, "".
 - no_mencionar: listá todo nombre propio sensible del texto (clientes, empresas, empleador, productos o emprendimientos propios, personas, dominios). Ante la duda, incluilo.
 - El título no debe contener nada de no_mencionar.
+- categoria: novedades (algo nuevo del ecosistema), arquitectura (diseño de sistemas), innovacion, soluciones (un problema concreto resuelto), experimentacion (pruebas y prototipos), reflexiones (opinión sobre la profesión), conocimiento (conceptos y fundamentos), negocio, iot_infraestructura (redes, servidores, homelab, dispositivos).
 - Español de Argentina, claro y conciso.`;
 
 export interface Extractor {
@@ -85,6 +87,7 @@ export function aBrief(e: z.infer<typeof ExtraccionSchema>, fuente: Brief["fuent
     resultados_reales: opcional(e.resultados_reales),
     no_mencionar: lista(e.no_mencionar).slice(0, 50),
     angulos_sugeridos: lista(e.angulos_sugeridos).slice(0, 10),
+    categoria: e.categoria,
   });
   if (!r.ok) throw new ErrorRedaccion(`Brief extraído inválido: ${r.problemas.join("; ")}`);
   return r.brief;
