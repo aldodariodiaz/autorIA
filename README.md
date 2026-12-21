@@ -21,6 +21,7 @@ pnpm db:up                # PostgreSQL 16 + pgvector en 127.0.0.1:5472
 pnpm db:migrate
 pnpm db:seed              # tenant "personal" + perfiles LinkedIn/Instagram
 pnpm test                 # unitarias + integración (usa la base autoria_test)
+pnpm --filter @autoria/web dev   # panel en http://localhost:3470
 pnpm typecheck
 ```
 
@@ -33,5 +34,18 @@ Cambios de esquema: editar `packages/db/src/schema.ts` y correr `pnpm db:generat
 | Contrato de brief (Zod, parseo YAML, hash) | hecho |
 | PostgreSQL + Drizzle: Tenant, User, Membership, EditorialProfile, KnowledgeItem | hecho |
 | Aislamiento por tenant e idempotencia de aportes (tests) | hecho |
-| Panel Next.js + health check + config validada | pendiente |
-| Bot de Telegram, MCP, generación de borradores | pendiente |
+| Panel Next.js (lista de aportes), `GET /api/health`, config validada | hecho |
+| `POST /api/contributions` (Bearer token, JSON o YAML, idempotente) | hecho |
+| MCP + skill `/autoria` para Claude Code | pendiente |
+| Bot de Telegram, generación de borradores | pendiente |
+
+## Enviar un aporte por API
+
+```bash
+curl -X POST http://localhost:3470/api/contributions \
+  -H "Authorization: Bearer $AUTORIA_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"autoria":1,"fuente":"claude-code","titulo":"...","que_hice":"..."}'
+```
+
+Respuestas: 201 creado · 200 ya existía · 401 token · 422 brief inválido (lista `problemas`) · 413 > 64 KB.

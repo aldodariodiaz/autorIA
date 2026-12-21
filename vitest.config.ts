@@ -9,8 +9,8 @@ export default defineConfig({
       { test: { name: "contracts", include: ["packages/contracts/**/*.test.ts"] } },
       {
         test: {
-          name: "db",
-          include: ["packages/db/**/*.test.ts"],
+          name: "integracion",
+          include: ["packages/db/**/*.test.ts", "apps/web/**/*.test.ts"],
           globalSetup: ["packages/db/test/global-setup.ts"],
           fileParallelism: false,
         },
