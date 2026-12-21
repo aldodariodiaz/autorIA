@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Brief, type BriefResult, hashBrief, pareceBrief, parsearBriefTexto, validarBrief } from "./brief.js";
+import { type Brief, type BriefResult, hashBrief, pareceBrief, parsearBriefTexto, validarBrief } from "./brief.ts";
 
 function parearBriefOk(r: BriefResult): Brief {
   if (!r.ok) throw new Error(r.problemas.join("\n"));

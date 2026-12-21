@@ -1,1 +1,1 @@
-export * from "./brief.js";
+export * from "./brief.ts";

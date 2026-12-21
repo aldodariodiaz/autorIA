@@ -1,0 +1,22 @@
+name: autoria
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: autoria
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autoria_dev}
+      POSTGRES_DB: autoria
+    ports:
+      - "127.0.0.1:${DB_PORT:-5472}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autoria -d autoria"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db_data:

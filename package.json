@@ -1,10 +1,15 @@
 {
   "name": "autoria",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.34.6",
   "engines": { "node": ">=24" },
   "scripts": {
     "test": "vitest run",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "pnpm --filter @autoria/db migrate",
+    "db:seed": "pnpm --filter @autoria/db seed",
+    "db:generate": "pnpm --filter @autoria/db generate",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
