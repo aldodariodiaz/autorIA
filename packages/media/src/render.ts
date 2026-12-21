@@ -5,17 +5,18 @@ import { HANKEN_400, HANKEN_600, MONO_500 } from "./recursos.ts";
 
 // Render determinístico de imágenes con la identidad visual (sistema de diseño Didatic):
 // la misma especificación produce siempre la misma imagen. Versionado en VERSION_RENDER.
-export const VERSION_RENDER = "render@1";
+export const VERSION_RENDER = "render@2";
 
 const C = {
   pino: "#0F3D36",
   grafito: "#1B1D22",
   senal: "#FF5B24",
   pinoClaro: "#2F7A6E",
+  /** Pino un punto más oscuro para nodos sobre fondo Pino. */
+  pinoOscuro: "#0B302A",
   hueso: "#F3F0EA",
   niebla: "#DAD7D0",
   textoSec: "#5F5D58",
-  blanco: "#FFFFFF",
 };
 
 export const TAMANOS = {
@@ -71,7 +72,7 @@ function cuerpoFlujo(im: Imagen): Nodo {
         c.etiqueta.trim()
           ? h(
               "div",
-              { fontFamily: "Mono", fontSize: 22, letterSpacing: 1.5, color: C.pino, textTransform: "uppercase" },
+              { fontFamily: "Mono", fontSize: 22, letterSpacing: 1.5, textTransform: "uppercase", color: C.niebla },
               corto(c.etiqueta, 40),
             )
           : null,
@@ -88,18 +89,20 @@ function cuerpoFlujo(im: Imagen): Nodo {
                 padding: "18px 20px",
                 alignItems: "center",
                 justifyContent: "center",
+                gap: 14,
                 textAlign: "center",
                 fontSize: 30,
                 fontWeight: 600,
                 lineHeight: 1.2,
-                color: C.grafito,
-                backgroundColor: activo ? C.senal : C.blanco,
-                border: `2px solid ${activo ? C.senal : C.pino}`,
-                borderRadius: 8,
+                color: activo ? C.pino : C.hueso,
+                backgroundColor: activo ? C.hueso : C.pinoOscuro,
+                border: `2px solid ${activo ? C.hueso : C.pinoClaro}`,
+                borderRadius: 4,
               },
+              activo ? marcador(14) : null,
               corto(p, 28),
             );
-            return i === 0 ? [caja] : [h("div", { width: 44, height: 3, backgroundColor: C.pino, flexShrink: 0 }), caja];
+            return i === 0 ? [caja] : [h("div", { width: 44, height: 2, backgroundColor: C.pinoClaro, flexShrink: 0 }), caja];
           }),
         ),
       ),
@@ -121,16 +124,16 @@ function cuerpoComparacion(im: Imagen): Nodo {
           flexDirection: "column",
           gap: 22,
           padding: 36,
-          backgroundColor: i === 0 ? C.blanco : C.pino,
-          border: `1px solid ${i === 0 ? C.niebla : C.pino}`,
-          borderRadius: 12,
+          backgroundColor: i === 0 ? C.pinoOscuro : C.hueso,
+          border: `2px solid ${i === 0 ? C.pinoClaro : C.hueso}`,
+          borderRadius: 4,
         },
-        h("div", { fontSize: 36, fontWeight: 600, color: i === 0 ? C.pino : C.hueso }, corto(col.titulo, 30)),
+        h("div", { fontSize: 36, fontWeight: 600, color: i === 0 ? C.hueso : C.pino }, corto(col.titulo, 30)),
         ...col.items.slice(0, 4).map((it) =>
           h(
             "div",
-            { gap: 16, alignItems: "flex-start", fontSize: 28, lineHeight: 1.35, color: i === 0 ? C.grafito : C.hueso },
-            h("div", { marginTop: 12, flexShrink: 0 }, it.trim().toLowerCase() === destacado ? marcador(14) : h("div", { width: 14, height: 14, border: `2px solid ${i === 0 ? C.pino : C.hueso}` })),
+            { gap: 16, alignItems: "flex-start", fontSize: 28, lineHeight: 1.35, color: i === 0 ? C.hueso : C.grafito },
+            h("div", { marginTop: 12, flexShrink: 0 }, it.trim().toLowerCase() === destacado ? marcador(14) : h("div", { width: 14, height: 14, border: `2px solid ${i === 0 ? C.niebla : C.pino}` })),
             h("div", { flex: 1, minWidth: 0 }, corto(it, 60)),
           ),
         ),
@@ -140,7 +143,7 @@ function cuerpoComparacion(im: Imagen): Nodo {
 }
 
 /**
- * Imagen representativa (LinkedIn y otros): fondo Hueso, título, cuerpo según el tipo.
+ * Imagen representativa (LinkedIn y otros): fondo Pino (sección oscura Didatic), título, cuerpo según el tipo.
  */
 export async function renderImagen(im: Imagen): Promise<Buffer> {
   const { ancho, alto } = TAMANOS.linkedin;
@@ -161,13 +164,13 @@ export async function renderImagen(im: Imagen): Promise<Buffer> {
           fontWeight: 600,
           lineHeight: 1.12,
           letterSpacing: -1,
-          color: C.grafito,
+          color: C.hueso,
         },
         corto(im.titulo, esFrase ? 110 : 70),
       ),
     ),
     im.subtitulo.trim()
-      ? h("div", { fontSize: esFrase ? 38 : 32, lineHeight: 1.4, color: C.textoSec, paddingLeft: esFrase ? 44 : 40, width: "100%" }, corto(im.subtitulo, 120))
+      ? h("div", { fontSize: esFrase ? 38 : 32, lineHeight: 1.4, color: C.niebla, paddingLeft: esFrase ? 44 : 40, width: "100%" }, corto(im.subtitulo, 120))
       : null,
   );
   const cuerpo = im.tipo === "flujo" ? cuerpoFlujo(im) : im.tipo === "comparacion" ? cuerpoComparacion(im) : null;
@@ -178,9 +181,8 @@ export async function renderImagen(im: Imagen): Promise<Buffer> {
         width: ancho,
         height: alto,
         position: "relative",
-        backgroundColor: C.hueso,
+        backgroundColor: C.pino,
         fontFamily: "Hanken",
-        borderLeft: esFrase ? `16px solid ${C.pino}` : "0px solid transparent",
       },
       h(
         "div",
@@ -197,7 +199,7 @@ export async function renderImagen(im: Imagen): Promise<Buffer> {
         cabecera,
         cuerpo,
       ),
-      pie(h("div", { height: 4, width: 120, backgroundColor: C.niebla })),
+      pie(h("div", { height: 4, width: 120, backgroundColor: C.pinoClaro })),
     ),
     ancho,
     alto,
