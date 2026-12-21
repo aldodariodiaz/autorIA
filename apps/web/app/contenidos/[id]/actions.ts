@@ -11,6 +11,7 @@ import {
   marcarPublicada,
   obtenerContenido,
   rechazarVersion,
+  reintentarPublicacion,
 } from "@autoria/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -134,5 +135,16 @@ export async function editar(form: FormData): Promise<void> {
     contentId,
     () => editarContenido(db(), tenantId, { contentId, baseVersionId, borrador, actor }),
     "Nueva versión creada. Revisala y aprobala.",
+  );
+}
+
+/** Reconciliación: el usuario verificó que NO salió en la red y pide reintentar. */
+export async function reintentar(form: FormData): Promise<void> {
+  const contentId = texto(form, "contentId");
+  const { tenantId, actor } = await sesion();
+  await ejecutar(
+    contentId,
+    () => reintentarPublicacion(db(), tenantId, { publicacionId: texto(form, "publicacionId"), actor }),
+    "Vuelve a la cola: se publica en el próximo minuto.",
   );
 }

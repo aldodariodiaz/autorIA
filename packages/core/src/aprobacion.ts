@@ -237,7 +237,8 @@ export async function cancelarActivas(tx: Db | Tx, tenantId: string, contentId: 
       and(
         eq(publications.tenantId, tenantId),
         eq(publications.contentId, contentId),
-        inArray(publications.estado, ["SCHEDULED", "REMINDED"]),
+        // No se cancela una en PUBLISHING (el worker la está enviando): el índice único lo impide.
+        inArray(publications.estado, ["SCHEDULED", "REMINDED", "UNKNOWN"]),
       ),
     );
 }

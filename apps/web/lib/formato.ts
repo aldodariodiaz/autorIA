@@ -22,6 +22,8 @@ export const ETIQUETA_PUBLICACION: Record<Publication["estado"], string> = {
   REMINDED: "Avisada, falta publicar",
   PUBLISHED: "Publicada",
   CANCELLED: "Cancelada",
+  PUBLISHING: "Publicándose",
+  UNKNOWN: "No se sabe si salió",
 };
 
 export const nombreCanal = (c: Content["canal"]) => (c === "linkedin" ? "LinkedIn" : "Instagram");

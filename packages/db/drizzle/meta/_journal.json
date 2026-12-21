@@ -43,6 +43,13 @@
       "when": 1797878592521,
       "tag": "0005_calendario",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797886079166,
+      "tag": "0006_publicacion_automatica",
+      "breakpoints": true
     }
   ]
 }

@@ -8,12 +8,16 @@ import { procesarAporte, tomarSiguienteAporte } from "../src/procesar.ts";
 import {
   cambiarCategoria,
   cancelarPublicacion,
-  liberarRecordatorio,
+  devolverACola,
   listarCalendario,
+  marcarDesconocida,
   marcarPublicada,
   mensajesRecordatorio,
+  pasarAManual,
+  registrarPublicacionAutomatica,
+  reintentarPublicacion,
   sugerirHueco,
-  tomarRecordatorios,
+  tomarVencidas,
   verificarAutorizacion,
 } from "../src/publicaciones.ts";
 
@@ -126,15 +130,59 @@ describe("aprobación con ventana", () => {
 });
 
 describe("recordatorios y publicación", () => {
-  it("toma solo los vencidos, una sola vez, y libera si el aviso falla", async () => {
+  const vencidas = async () => (await tomarVencidas(db)).vencidas;
+
+  it("toma solo las vencidas, una sola vez, y las devuelve a la cola si el envío no se hizo", async () => {
     await aprobar(enUnaHora());
-    expect(await tomarRecordatorios(db)).toHaveLength(0);
+    expect(await vencidas()).toHaveLength(0);
     await vencer();
-    const [p] = await tomarRecordatorios(db);
-    expect(p!.estado).toBe("REMINDED");
-    expect(await tomarRecordatorios(db)).toHaveLength(0);
-    await liberarRecordatorio(db, p!);
-    expect(await tomarRecordatorios(db)).toHaveLength(1);
+    const [p] = await vencidas();
+    expect(p!.estado).toBe("PUBLISHING");
+    expect(await vencidas()).toHaveLength(0);
+    await devolverACola(db, p!);
+    expect(await vencidas()).toHaveLength(1);
+  });
+
+  it("publicación automática: registra el post y deja el contenido publicado", async () => {
+    await aprobar(enUnaHora());
+    await vencer();
+    const [p] = await vencidas();
+    await registrarPublicacionAutomatica(db, p!, { externalId: "urn:li:share:1", url: "https://www.linkedin.com/feed/update/urn:li:share:1/" });
+    const d = await detalle();
+    expect(d.content.estado).toBe("PUBLISHED");
+    expect(d.publicacion).toMatchObject({ estado: "PUBLISHED", externalId: "urn:li:share:1", actor: "autoria" });
+  });
+
+  it("ambigua queda UNKNOWN, no se reintenta sola y se reconcilia a mano", async () => {
+    await aprobar(enUnaHora());
+    await vencer();
+    const [p] = await vencidas();
+    await marcarDesconocida(db, p!, "timeout");
+    await db.execute(sql`UPDATE publications SET programada_para = now() - interval '1 hour'`);
+    expect(await vencidas()).toHaveLength(0);
+    // Mientras está en UNKNOWN no se puede crear otra publicación activa del mismo contenido.
+    expect((await detalle()).publicacion!.estado).toBe("UNKNOWN");
+    await reintentarPublicacion(db, tenantId, { publicacionId: p!.id, actor: "yo" });
+    expect(await vencidas()).toHaveLength(1);
+  });
+
+  it("un envío interrumpido (worker caído) pasa a UNKNOWN", async () => {
+    await aprobar(enUnaHora());
+    await vencer();
+    await vencidas();
+    await db.execute(sql`UPDATE publications SET updated_at = now() - interval '15 minutes'`);
+    const { interrumpidas } = await tomarVencidas(db);
+    expect(interrumpidas.map((x) => x.estado)).toEqual(["UNKNOWN"]);
+  });
+
+  it("si la red la rechaza pasa a manual y se puede marcar publicada", async () => {
+    await aprobar(enUnaHora());
+    await vencer();
+    const [p] = await vencidas();
+    expect(await codigo(marcarPublicada(db, tenantId, { publicacionId: p!.id, actor: "yo" }))).toBe("CONFLICTO");
+    await pasarAManual(db, p!, "LinkedIn 403");
+    await marcarPublicada(db, tenantId, { publicacionId: p!.id, actor: "yo" });
+    expect((await detalle()).content.estado).toBe("PUBLISHED");
   });
 
   it("verificarAutorizacion cancela si la aprobación dejó de estar vigente", async () => {

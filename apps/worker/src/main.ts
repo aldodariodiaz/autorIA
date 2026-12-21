@@ -1,14 +1,12 @@
 import { crearExtractorClaude, crearRedactorClaude } from "@autoria/ai";
 import {
   crearClienteTelegram,
-  liberarRecordatorio,
   mensajeResultado,
-  mensajesRecordatorio,
-  obtenerContenido,
   procesarAporte,
-  tomarRecordatorios,
+  procesarPublicaciones,
+  publicarEnLinkedIn,
+  tomarCuentasPorVencer,
   tomarSiguienteAporte,
-  verificarAutorizacion,
 } from "@autoria/core";
 import { crearDb } from "@autoria/db";
 import { setTimeout as esperar } from "node:timers/promises";
@@ -22,6 +20,8 @@ const env = z
     ANTHROPIC_AUTH_TOKEN: z.string().optional(),
     APP_BASE_URL: z.url().default("http://localhost:3470"),
     TELEGRAM_BOT_TOKEN: z.string().optional(),
+    AUTORIA_CLAVE_CIFRADO: z.string().optional(),
+    LINKEDIN_API_VERSION: z.string().regex(/^d{6}$/).default("202611"),
     // Destino de los recordatorios de publicación: el primer usuario autorizado (chat privado).
     TELEGRAM_ALLOWED_USER_IDS: z
       .string()
@@ -54,29 +54,31 @@ for (const senal of ["SIGINT", "SIGTERM"] as const) {
 
 const chatRecordatorios = env.TELEGRAM_ALLOWED_USER_IDS[0];
 
-/** Avisa por Telegram las publicaciones que llegaron a su hora. Sin Telegram, no hace nada. */
-async function recordar(): Promise<void> {
-  if (!telegram || !chatRecordatorios) return;
-  for (const p of await tomarRecordatorios(db)) {
-    try {
-      if (!(await verificarAutorizacion(db, p))) {
-        log("publicacion_cancelada", { publicacionId: p.id, motivo: "aprobacion_no_vigente" });
-        await telegram.enviar(
-          chatRecordatorios,
-          `Cancelé una publicación programada porque su aprobación ya no está vigente: ${baseUrl}/contenidos/${p.contentId}`,
-        );
-        continue;
-      }
-      const d = await obtenerContenido(db, p.tenantId, p.contentId);
-      const version = d?.versiones.find((v) => v.id === p.versionId);
-      if (!d || !version) throw new Error("contenido o versión inexistente");
-      const [aviso, texto] = mensajesRecordatorio(p, d.aporte.titulo, version.borrador, baseUrl);
-      await telegram.enviar(chatRecordatorios, aviso);
-      await telegram.enviar(chatRecordatorios, texto);
-      log("recordatorio_enviado", { publicacionId: p.id, canal: p.canal });
-    } catch (e) {
-      await liberarRecordatorio(db, p);
-      log("error_recordatorio", { publicacionId: p.id, error: e instanceof Error ? e.message : String(e) });
+const notificar = async (texto: string) => {
+  if (!telegram || !chatRecordatorios) throw new Error("Telegram no configurado");
+  await telegram.enviar(chatRecordatorios, texto);
+};
+
+let ultimoChequeoCuentas = 0;
+
+/** Publica (o avisa) lo que llegó a su hora y avisa tokens por vencer. */
+async function publicar(): Promise<void> {
+  await procesarPublicaciones({
+    db,
+    publicadores: {
+      linkedin: (e) => publicarEnLinkedIn({ ...e, version: env.LINKEDIN_API_VERSION }),
+    },
+    clave: env.AUTORIA_CLAVE_CIFRADO,
+    notificar,
+    baseUrl,
+    log,
+  });
+  if (Date.now() - ultimoChequeoCuentas > 3_600_000 && telegram && chatRecordatorios) {
+    ultimoChequeoCuentas = Date.now();
+    for (const c of await tomarCuentasPorVencer(db)) {
+      await notificar(
+        `La conexión con ${c.canal === "linkedin" ? "LinkedIn" : "Instagram"} (${c.nombre}) vence el ${c.expiraEn.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Mendoza" })}. Reconectala en ${baseUrl}/conexiones para que siga publicando sola.`,
+      ).catch(() => {});
     }
   }
 }
@@ -85,10 +87,11 @@ log("worker_iniciado", {
   intervaloMs: env.WORKER_INTERVALO_MS,
   telegram: Boolean(telegram),
   recordatorios: Boolean(telegram && chatRecordatorios),
+  publicacionAutomatica: Boolean(env.AUTORIA_CLAVE_CIFRADO),
 });
 while (!control.signal.aborted) {
   try {
-    await recordar();
+    await publicar();
     const item = await tomarSiguienteAporte(db);
     if (!item) {
       await esperar(env.WORKER_INTERVALO_MS, undefined, { signal: control.signal }).catch(() => {});

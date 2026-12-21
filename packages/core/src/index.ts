@@ -4,3 +4,7 @@ export * from "./aprobacion.ts";
 export * from "./telegram.ts";
 export * from "./calendario.ts";
 export * from "./publicaciones.ts";
+export * from "./cifrado.ts";
+export * from "./cuentas.ts";
+export * from "./linkedin.ts";
+export * from "./publicador.ts";

@@ -11,7 +11,12 @@ import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { aprobacionVigente, ErrorDominio, obtenerContenido } from "./aprobacion.ts";
 import { proximoHueco } from "./calendario.ts";
 
-const ACTIVAS = ["SCHEDULED", "REMINDED"] as const;
+/** No finales: ocupan el hueco del calendario y bloquean otra publicación del mismo contenido. */
+export const ACTIVAS = ["SCHEDULED", "REMINDED", "PUBLISHING", "UNKNOWN"] as const;
+/** Las que una persona puede cancelar o marcar publicadas (no las que el worker está enviando). */
+export const CANCELABLES = ["SCHEDULED", "REMINDED", "UNKNOWN"] as const;
+/** Un envío en PUBLISHING más tiempo que esto se considera interrumpido (worker caído) ⇒ UNKNOWN. */
+export const MINUTOS_ENVIO_INTERRUMPIDO = 10;
 
 /** Próximo hueco libre del perfil del contenido (ignora la publicación activa del propio contenido). */
 export async function sugerirHueco(db: Db, tenantId: string, contentId: string, desde = new Date()): Promise<Date | null> {
@@ -104,13 +109,23 @@ export function categoriasRepetidas(filas: FilaCalendario[]): Set<string> {
 }
 
 /**
- * Reclama los recordatorios vencidos (SCHEDULED → REMINDED) de forma atómica.
- * Si el aviso falla, `liberarRecordatorio` lo devuelve a SCHEDULED para reintentar.
+ * Reclama las publicaciones que llegaron a su hora (SCHEDULED → PUBLISHING) de forma atómica.
+ * Antes, los envíos interrumpidos (PUBLISHING viejo) pasan a UNKNOWN: nunca se reenvían solos.
  */
-export async function tomarRecordatorios(db: Db, limite = 5): Promise<Publication[]> {
-  const r = await db.execute<{ id: string; tenant_id: string }>(sql`
+export async function tomarVencidas(db: Db, limite = 5): Promise<{ vencidas: Publication[]; interrumpidas: Publication[] }> {
+  const interrumpidas = await db
+    .update(publications)
+    .set({ estado: "UNKNOWN", motivo: "Envío interrumpido: no se sabe si se publicó" })
+    .where(
+      and(
+        eq(publications.estado, "PUBLISHING"),
+        sql`${publications.updatedAt} < now() - make_interval(mins => ${MINUTOS_ENVIO_INTERRUMPIDO})`,
+      ),
+    )
+    .returning();
+  const r = await db.execute<{ id: string }>(sql`
     UPDATE publications
-       SET estado = 'REMINDED', recordada_en = now(), updated_at = now()
+       SET estado = 'PUBLISHING', updated_at = now()
      WHERE id IN (
        SELECT id FROM publications
         WHERE estado = 'SCHEDULED' AND programada_para <= now()
@@ -118,20 +133,84 @@ export async function tomarRecordatorios(db: Db, limite = 5): Promise<Publicatio
         LIMIT ${limite}
         FOR UPDATE SKIP LOCKED
      )
-     RETURNING id, tenant_id`);
-  if (!r.rows.length) return [];
-  return db
-    .select()
-    .from(publications)
-    .where(inArray(publications.id, r.rows.map((x) => x.id)))
-    .orderBy(asc(publications.programadaPara));
+     RETURNING id`);
+  const vencidas = r.rows.length
+    ? await db
+        .select()
+        .from(publications)
+        .where(inArray(publications.id, r.rows.map((x) => x.id)))
+        .orderBy(asc(publications.programadaPara))
+    : [];
+  return { vencidas, interrumpidas };
 }
 
-export async function liberarRecordatorio(db: Db, p: Publication): Promise<void> {
-  await db
+async function desdeEnvio(db: Db, p: Publication, cambios: Partial<typeof publications.$inferInsert>): Promise<boolean> {
+  const r = await db
     .update(publications)
-    .set({ estado: "SCHEDULED", recordadaEn: null })
-    .where(and(eq(publications.tenantId, p.tenantId), eq(publications.id, p.id), eq(publications.estado, "REMINDED")));
+    .set(cambios)
+    .where(and(eq(publications.tenantId, p.tenantId), eq(publications.id, p.id), eq(publications.estado, "PUBLISHING")))
+    .returning({ id: publications.id });
+  return r.length > 0;
+}
+
+/** El envío no llegó a hacerse (p. ej. falló el aviso): vuelve a la cola. */
+export const devolverACola = (db: Db, p: Publication) => desdeEnvio(db, p, { estado: "SCHEDULED", recordadaEn: null });
+
+/** Publicación manual: se avisó al usuario con el texto (sin cuenta conectada o la red la rechazó). */
+export const pasarAManual = (db: Db, p: Publication, motivo?: string) =>
+  desdeEnvio(db, p, { estado: "REMINDED", recordadaEn: new Date(), motivo: motivo ?? null });
+
+/** Timeout o error ambiguo: no se sabe si salió. Queda para reconciliar; no se reintenta sola. */
+export const marcarDesconocida = (db: Db, p: Publication, motivo: string) =>
+  desdeEnvio(db, p, { estado: "UNKNOWN", motivo });
+
+/** La red confirmó la publicación. */
+export async function registrarPublicacionAutomatica(
+  db: Db,
+  p: Publication,
+  resultado: { externalId: string; url: string },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx
+      .update(publications)
+      .set({ estado: "PUBLISHED", publicadaEn: new Date(), actor: "autoria", ...resultado, motivo: null })
+      .where(and(eq(publications.tenantId, p.tenantId), eq(publications.id, p.id), eq(publications.estado, "PUBLISHING")))
+      .returning({ id: publications.id });
+    // Si alguien la cambió mientras se enviaba, igual quedó publicada en la red: se registra.
+    if (!r.length) {
+      await tx
+        .update(publications)
+        .set({ estado: "PUBLISHED", publicadaEn: new Date(), actor: "autoria", ...resultado })
+        .where(and(eq(publications.tenantId, p.tenantId), eq(publications.id, p.id)));
+    }
+    await tx
+      .update(contents)
+      .set({ estado: "PUBLISHED" })
+      .where(and(eq(contents.tenantId, p.tenantId), eq(contents.id, p.contentId)));
+  });
+}
+
+/**
+ * Reconciliación humana de una publicación UNKNOWN: el usuario verificó en la red que NO salió
+ * y pide reintentarla. (Si salió, usa marcarPublicada.)
+ */
+export async function reintentarPublicacion(
+  db: Db,
+  tenantId: string,
+  entrada: { publicacionId: string; actor: string },
+): Promise<void> {
+  const r = await db
+    .update(publications)
+    .set({ estado: "SCHEDULED", motivo: `Reintento pedido por ${entrada.actor}` })
+    .where(
+      and(
+        eq(publications.tenantId, tenantId),
+        eq(publications.id, entrada.publicacionId),
+        inArray(publications.estado, ["UNKNOWN", "REMINDED"]),
+      ),
+    )
+    .returning({ id: publications.id });
+  if (!r.length) throw new ErrorDominio("NO_APROBABLE", "Solo se reintenta una publicación en estado desconocido o manual");
 }
 
 /**
@@ -165,6 +244,7 @@ export async function marcarPublicada(
   if (!p) throw new ErrorDominio("NO_ENCONTRADO", "Publicación inexistente");
   if (p.estado === "PUBLISHED") return p;
   if (p.estado === "CANCELLED") throw new ErrorDominio("NO_APROBABLE", "La publicación fue cancelada");
+  if (p.estado === "PUBLISHING") throw new ErrorDominio("CONFLICTO", "AutorIA la está publicando ahora; recargá en un minuto");
   if (!(await verificarAutorizacion(db, p))) {
     throw new ErrorDominio("NO_APROBABLE", "La aprobación ya no está vigente: aprobá de nuevo antes de publicar");
   }
@@ -172,7 +252,7 @@ export async function marcarPublicada(
     const [actualizada] = await tx
       .update(publications)
       .set({ estado: "PUBLISHED", publicadaEn: new Date(), actor: entrada.actor, url })
-      .where(and(eq(publications.tenantId, tenantId), eq(publications.id, p.id), inArray(publications.estado, [...ACTIVAS])))
+      .where(and(eq(publications.tenantId, tenantId), eq(publications.id, p.id), inArray(publications.estado, [...CANCELABLES])))
       .returning();
     if (!actualizada) throw new ErrorDominio("CONFLICTO", "La publicación cambió; recargá la página");
     await tx
@@ -196,7 +276,7 @@ export async function cancelarPublicacion(
       and(
         eq(publications.tenantId, tenantId),
         eq(publications.id, entrada.publicacionId),
-        inArray(publications.estado, [...ACTIVAS]),
+        inArray(publications.estado, [...CANCELABLES]),
       ),
     )
     .returning({ id: publications.id });

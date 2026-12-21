@@ -254,7 +254,19 @@ export const approvals = pgTable(
   ],
 );
 
-export const estadoPublicacion = pgEnum("estado_publicacion", ["SCHEDULED", "REMINDED", "PUBLISHED", "CANCELLED"]);
+/**
+ * SCHEDULED: espera su hora. PUBLISHING: el worker la está enviando a la red. REMINDED: aviso manual
+ * enviado (sin cuenta conectada o la red la rechazó). UNKNOWN: timeout ambiguo, NO se reintenta sola
+ * (se reconcilia a mano). PUBLISHED / CANCELLED: finales.
+ */
+export const estadoPublicacion = pgEnum("estado_publicacion", [
+  "SCHEDULED",
+  "REMINDED",
+  "PUBLISHED",
+  "CANCELLED",
+  "PUBLISHING",
+  "UNKNOWN",
+]);
 
 /**
  * Publicación programada de una versión aprobada. Nace con la aprobación (misma ventana) y se
@@ -276,6 +288,8 @@ export const publications = pgTable(
     recordadaEn: timestamp("recordada_en", { withTimezone: true }),
     publicadaEn: timestamp("publicada_en", { withTimezone: true }),
     url: text("url"),
+    /** Id del post en la red (p. ej. urn:li:share:...). */
+    externalId: text("external_id"),
     actor: text("actor"),
     motivo: text("motivo"),
     ...timestamps(),
@@ -298,11 +312,43 @@ export const publications = pgTable(
     // Una sola publicación activa por contenido.
     uniqueIndex("publications_activa_uq")
       .on(t.tenantId, t.contentId)
-      .where(sql`estado IN ('SCHEDULED', 'REMINDED')`),
+      // Activa = no final. Se escribe con NOT IN porque Postgres no deja usar valores de enum recién
+      // agregados en la misma transacción de migración.
+      .where(sql`estado NOT IN ('PUBLISHED', 'CANCELLED')`),
     index("publications_pendientes_idx").on(t.estado, t.programadaPara),
   ],
 );
 
+/** Cuenta de red social conectada a un perfil (OAuth). El token se guarda CIFRADO (AES-256-GCM). */
+export const socialAccounts = pgTable(
+  "social_accounts",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull(),
+    profileId: uuid("profile_id").notNull(),
+    canal: canal("canal").notNull(),
+    /** Autor en la red (LinkedIn: urn:li:person:...). */
+    autor: text("autor").notNull(),
+    nombre: text("nombre").notNull(),
+    tokenCifrado: text("token_cifrado").notNull(),
+    expiraEn: timestamp("expira_en", { withTimezone: true }).notNull(),
+    scopes: text("scopes").notNull().default(""),
+    /** La publicación automática requiere activarla explícitamente; si no, aviso manual. */
+    publicacionAutomatica: boolean("publicacion_automatica").notNull().default(false),
+    avisoVencimientoEn: timestamp("aviso_vencimiento_en", { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [editorialProfiles.tenantId, editorialProfiles.id],
+      name: "social_accounts_profile_fk",
+    }).onDelete("cascade"),
+    unique("social_accounts_perfil_uq").on(t.tenantId, t.profileId),
+  ],
+);
+
+export type SocialAccount = typeof socialAccounts.$inferSelect;
 export type Approval = typeof approvals.$inferSelect;
 export type Publication = typeof publications.$inferSelect;
 export type Tenant = typeof tenants.$inferSelect;

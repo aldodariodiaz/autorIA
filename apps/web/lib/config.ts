@@ -21,6 +21,13 @@ const EnvSchema = z.object({
         .map(Number),
     )
     .pipe(z.array(z.number().int().positive())),
+  APP_BASE_URL: z.url().default("http://localhost:3470"),
+  // Publicación automática (opcional): app de LinkedIn y clave para cifrar tokens.
+  LINKEDIN_CLIENT_ID: opcional(z.string().min(5)),
+  LINKEDIN_CLIENT_SECRET: opcional(z.string().min(10)),
+  AUTORIA_CLAVE_CIFRADO: opcional(
+    z.string().refine((s) => Buffer.from(s, "base64").length === 32, "32 bytes en base64 (openssl rand -base64 32)"),
+  ),
 });
 
 export type Config = z.infer<typeof EnvSchema>;

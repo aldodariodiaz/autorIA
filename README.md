@@ -45,6 +45,8 @@ Cambios de esquema: editar `packages/db/src/schema.ts` y correr `pnpm db:generat
 | Categoría por aporte (extractor IA, editable, filtro en el panel) | hecho |
 | Calendario: aprobación con fecha (ventana), huecos por perfil, aviso por Telegram con el texto listo, marcar publicada | hecho |
 | Bot de Telegram: brief YAML o texto libre (extractor IA detecta no_mencionar), aviso con links al terminar | hecho |
+| Publicación automática en LinkedIn (OAuth, token cifrado, UNKNOWN sin reintento automático) | hecho |
+| Publicación automática en Instagram (render de placas) | pendiente |
 | Audio en Telegram, MCP con OAuth (claude.ai/ChatGPT) | pendiente |
 
 ## Enviar un aporte por API

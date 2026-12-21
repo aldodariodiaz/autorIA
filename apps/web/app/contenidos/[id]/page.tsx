@@ -1,11 +1,11 @@
 import { CATEGORIAS, ETIQUETA_CATEGORIA, type Borrador } from "@autoria/contracts";
-import { aLocal, obtenerContenido, sugerirHueco, ultimaCategoriaPublicada } from "@autoria/core";
+import { ACTIVAS, aLocal, cuentaDelPerfil, obtenerContenido, puedePublicarSola, sugerirHueco, ultimaCategoriaPublicada } from "@autoria/core";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { ETIQUETA_ESTADO, ETIQUETA_PUBLICACION, fecha, fechaEn, nombreCanal } from "@/lib/formato";
 import { sesion } from "@/lib/sesion";
-import { aprobar, categoria, desprogramar, editar, publicada, rechazar } from "./actions";
+import { aprobar, categoria, desprogramar, editar, publicada, rechazar, reintentar } from "./actions";
 
 /** Campos ocultos que atan la decisión a la versión exacta que se está viendo. */
 function Version({ contentId, versionId, hash }: { contentId: string; versionId: string; hash: string }) {
@@ -68,7 +68,8 @@ export default async function Contenido({
   const decidible = d.content.estado === "PENDING_APPROVAL" && v.revision.bloqueantes.length === 0;
   const zona = d.perfil.zonaHoraria;
   const pub = d.publicacion;
-  const activa = pub && (pub.estado === "SCHEDULED" || pub.estado === "REMINDED") ? pub : null;
+  const activa = pub && (ACTIVAS as readonly string[]).includes(pub.estado) ? pub : null;
+  const automatica = puedePublicarSola(await cuentaDelPerfil(db(), tenantId, d.perfil.id));
   const programable = decidible || (d.content.estado === "APPROVED" && d.aprobacionVigente !== null);
   const hueco = programable ? await sugerirHueco(db(), tenantId, d.content.id) : null;
   const ultimaCategoria = programable ? await ultimaCategoriaPublicada(db(), tenantId, d.perfil.id) : null;
@@ -138,14 +139,38 @@ export default async function Contenido({
       {activa && (
         <section className="publicacion">
           <h2>
-            {ETIQUETA_PUBLICACION[activa.estado]}: {fechaEn(activa.programadaPara, zona)}
+            <span className={`estado ${activa.estado}`}>{ETIQUETA_PUBLICACION[activa.estado]}</span>:{" "}
+            {fechaEn(activa.programadaPara, zona)}
           </h2>
+          {activa.estado === "SCHEDULED" && (
+            <p className="meta">
+              {automatica
+                ? `AutorIA la publica sola en ${nombreCanal(d.content.canal)} a esa hora.`
+                : "A esa hora te aviso por Telegram con el texto para publicarla a mano."}
+            </p>
+          )}
+          {activa.estado === "UNKNOWN" && (
+            <>
+              <p className="aviso error">
+                No se pudo confirmar si se publicó{activa.motivo ? ` (${activa.motivo})` : ""}. Fijate en {nombreCanal(d.content.canal)}: si
+                salió, marcala como publicada (pegá el link); si no salió, reintentá.
+              </p>
+              <form action={reintentar}>
+                <input type="hidden" name="contentId" value={d.content.id} />
+                <input type="hidden" name="publicacionId" value={activa.id} />
+                <button>No salió: reintentar</button>
+              </form>
+            </>
+          )}
+          {activa.estado === "REMINDED" && activa.motivo && <p className="nota">{activa.motivo}</p>}
+          {activa.estado !== "PUBLISHING" && (
           <form action={publicada} className="en-linea">
             <input type="hidden" name="contentId" value={d.content.id} />
             <input type="hidden" name="publicacionId" value={activa.id} />
             <input name="url" placeholder="Enlace a la publicación (opcional)" />
-            <button className="primario">Ya la publiqué</button>
+            <button className="primario">{activa.estado === "UNKNOWN" ? "Sí salió" : "Ya la publiqué"}</button>
           </form>
+          )}
           <details>
             <summary>Reprogramar o quitar del calendario</summary>
             <form action={aprobar} className="en-linea">
