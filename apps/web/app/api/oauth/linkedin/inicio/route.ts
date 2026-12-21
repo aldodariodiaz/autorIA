@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { config } from "@/lib/config";
 import { COOKIE_OAUTH, configLinkedIn } from "@/lib/linkedin";
 import { sesion } from "@/lib/sesion";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 /** Inicia la conexión OAuth con LinkedIn para un perfil (ruta protegida por Cloudflare Access). */
 export async function GET(req: Request) {
   const cfg = configLinkedIn();
-  const volver = (q: string) => NextResponse.redirect(new URL(`/conexiones?${q}`, req.url), 303);
+  const volver = (q: string) => NextResponse.redirect(new URL(`/conexiones?${q}`, config().APP_BASE_URL), 303);
   if (!cfg) return volver("error=LinkedIn+no+está+configurado+en+el+servidor");
   const { tenantId } = await sesion();
   const perfilId = new URL(req.url).searchParams.get("perfil") ?? "";

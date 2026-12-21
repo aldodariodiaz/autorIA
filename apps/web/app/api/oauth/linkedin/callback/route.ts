@@ -2,6 +2,7 @@ import { guardarCuenta, intercambiarCodigoLinkedIn, usuarioLinkedIn } from "@aut
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { config } from "@/lib/config";
 import { COOKIE_OAUTH, configLinkedIn } from "@/lib/linkedin";
 import { sesion } from "@/lib/sesion";
 
@@ -14,7 +15,7 @@ const iguales = (a: string, b: string) =>
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const volver = (q: Record<string, string>) => {
-    const r = NextResponse.redirect(new URL(`/conexiones?${new URLSearchParams(q)}`, req.url), 303);
+    const r = NextResponse.redirect(new URL(`/conexiones?${new URLSearchParams(q)}`, config().APP_BASE_URL), 303);
     r.cookies.delete({ name: COOKIE_OAUTH, path: "/api/oauth/linkedin" });
     return r;
   };
