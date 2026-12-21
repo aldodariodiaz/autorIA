@@ -8,6 +8,11 @@ const env = z
   .object({
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
     WORKER_INTERVALO_MS: z.coerce.number().int().min(500).default(5000),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    ANTHROPIC_AUTH_TOKEN: z.string().optional(),
+  })
+  .refine((e) => Boolean(e.ANTHROPIC_API_KEY || e.ANTHROPIC_AUTH_TOKEN), {
+    message: "Falta ANTHROPIC_API_KEY (o ANTHROPIC_AUTH_TOKEN): el worker no arranca sin credenciales de IA.",
   })
   .parse(process.env);
 

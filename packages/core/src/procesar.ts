@@ -14,6 +14,8 @@ import { revisarBorrador, type Revision } from "./revision.ts";
 export const MAX_INTENTOS = 3;
 /** Un aporte en PROCESSING más tiempo que esto se considera abandonado (worker caído). */
 export const MINUTOS_ABANDONO = 10;
+/** Espera antes del primer reintento; se multiplica por 4 en cada intento. */
+export const ESPERA_BASE_MS = 60_000;
 
 const FORMATO_POR_CANAL: Record<"linkedin" | "instagram", Formato> = {
   linkedin: "TEXT",
@@ -30,7 +32,7 @@ export async function tomarSiguienteAporte(db: Db): Promise<KnowledgeItem | null
        SET estado = 'PROCESSING', intentos = intentos + 1, updated_at = now()
      WHERE id = (
        SELECT id FROM knowledge_items
-        WHERE estado = 'RECEIVED'
+        WHERE (estado = 'RECEIVED' AND disponible_desde <= now())
            OR (estado = 'PROCESSING' AND updated_at < now() - make_interval(mins => ${MINUTOS_ABANDONO}))
         ORDER BY recibido_en
         LIMIT 1
@@ -133,7 +135,12 @@ export async function procesarAporte(db: Db, redactor: Redactor, item: Knowledge
     const estado = recuperable && item.intentos < MAX_INTENTOS ? "RECEIVED" : "FAILED";
     await db
       .update(knowledgeItems)
-      .set({ estado, ultimoError: mensaje.slice(0, 2000) })
+      .set({
+        estado,
+        ultimoError: mensaje.slice(0, 2000),
+        // Espera exponencial: 1, 4, 16 minutos...
+        disponibleDesde: new Date(Date.now() + ESPERA_BASE_MS * 4 ** (item.intentos - 1)),
+      })
       .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)));
     return { itemId: item.id, estado, error: mensaje, canales };
   }

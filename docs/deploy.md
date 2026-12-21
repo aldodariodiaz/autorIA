@@ -1,0 +1,61 @@
+# Deploy en atom (homelab)
+
+Stack `autoria-prod` en `/home/dario/autoria` (clon de este repo). El panel queda en `127.0.0.1:3470` y sale a internet solo por el Cloudflare Tunnel del nodo (`autoria.didatic.dev`), protegido con Cloudflare Access.
+
+## Servicios
+
+| Servicio | Rol |
+|---|---|
+| `db` | PostgreSQL 16 + pgvector, datos en `./data/postgres`, sin puerto publicado |
+| `migrate` | aplica migraciones y termina; `web` y `worker` esperan a que termine bien |
+| `web` | panel, API, MCP (`127.0.0.1:3470`) |
+| `worker` | genera borradores; no arranca sin `ANTHROPIC_API_KEY` |
+
+## Primera instalación
+
+```bash
+git clone https://github.com/aldodariodiaz/autorIA.git ~/autoria && cd ~/autoria
+umask 077 && cat > .env <<EOT
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+AUTORIA_API_TOKEN=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+AUTORIA_TENANT_SLUG=personal
+SEED_OWNER_EMAIL=<tu email>
+ANTHROPIC_API_KEY=
+EOT
+docker compose -f docker-compose.prod.yml up -d --build --wait web
+docker compose -f docker-compose.prod.yml run --rm migrate node src/seed.ts
+curl -s http://127.0.0.1:3470/api/health
+```
+
+Cargar `ANTHROPIC_API_KEY` en `.env` y levantar el worker:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d worker
+```
+
+## Actualizar
+
+```bash
+cd ~/autoria && git pull && docker compose -f docker-compose.prod.yml up -d --build --wait && docker image prune -f
+```
+
+## Exposición pública
+
+1. **Primero** Cloudflare Access (Zero Trust → Access → Applications), para que el panel nunca quede abierto:
+   - App `autoria.didatic.dev` → política `yo` (Allow, tu email).
+   - Apps de bypass (política Bypass, Everyone), que se autentican con su propio token: `autoria.didatic.dev/api/mcp`, `autoria.didatic.dev/api/contributions`, `autoria.didatic.dev/api/health`.
+2. Después el túnel, en `/etc/cloudflared/config.yml`, antes del catch-all:
+   ```yaml
+   - hostname: autoria.didatic.dev
+     service: http://localhost:3470
+   ```
+   ```bash
+   cloudflared tunnel route dns homelab autoria.didatic.dev
+   sudo systemctl restart cloudflared
+   ```
+
+## Operación
+
+- Logs: `docker compose -f docker-compose.prod.yml logs -f worker web`
+- Base: `docker compose -f docker-compose.prod.yml exec db psql -U autoria`
+- Pendiente: respaldo diario de la base (como `operaria`).

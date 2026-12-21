@@ -112,6 +112,8 @@ export const knowledgeItems = pgTable(
     sensibilidad: sensibilidad("sensibilidad"),
     estado: estadoConocimiento("estado").notNull().default("RECEIVED"),
     intentos: integer("intentos").notNull().default(0),
+    /** El worker no lo toma antes de esta fecha (espera exponencial entre reintentos). */
+    disponibleDesde: timestamp("disponible_desde", { withTimezone: true }).notNull().defaultNow(),
     ultimoError: text("ultimo_error"),
     recibidoEn: timestamp("recibido_en", { withTimezone: true }).notNull().defaultNow(),
     ...timestamps(),

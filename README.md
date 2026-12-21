@@ -5,6 +5,7 @@ Tu conocimiento. Tu voz. Tu autoridad.
 Convierte aportes del día a día (briefs desde Claude Code, ChatGPT, Orca o Telegram) en contenido para LinkedIn e Instagram, siempre con aprobación humana antes de publicar.
 
 - Producto: [docs/AUTORIA.md](docs/AUTORIA.md)
+- Deploy: [docs/deploy.md](docs/deploy.md)
 - Alcance actual (v0 personal): [docs/adr/0001-v0-personal.md](docs/adr/0001-v0-personal.md)
 - Contrato de entrada: [docs/adr/0002-brief-de-aporte.md](docs/adr/0002-brief-de-aporte.md)
 

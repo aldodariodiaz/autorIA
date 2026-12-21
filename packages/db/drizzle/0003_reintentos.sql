@@ -1,0 +1,1 @@
+ALTER TABLE "knowledge_items" ADD COLUMN "disponible_desde" timestamp with time zone DEFAULT now() NOT NULL;

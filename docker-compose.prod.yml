@@ -1,0 +1,60 @@
+# Producción (atom). Uso: docker compose -f docker-compose.prod.yml up -d --build
+# Requiere .env con POSTGRES_PASSWORD, AUTORIA_API_TOKEN, ANTHROPIC_API_KEY, SEED_OWNER_EMAIL.
+name: autoria-prod
+
+x-app: &app
+  image: autoria-app:latest
+  build:
+    context: .
+    dockerfile: infrastructure/docker/Dockerfile
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://autoria:${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}@db:5432/autoria
+    NODE_OPTIONS: --experimental-strip-types --disable-warning=ExperimentalWarning
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: autoria
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: autoria
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U autoria -d autoria"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    working_dir: /app/packages/db
+    command: ["node", "src/migrate.ts"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *app
+    working_dir: /app/apps/web
+    command: ["./node_modules/.bin/next", "start", "-p", "3000", "-H", "0.0.0.0"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3470:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    working_dir: /app/apps/worker
+    command: ["node", "src/main.ts"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }

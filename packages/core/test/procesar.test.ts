@@ -46,6 +46,9 @@ function redactorFalso(responder: (e: EntradaRedaccion, n: number) => Borrador |
 
 let tenantId: string;
 
+/** Simula que pasó el tiempo de espera entre reintentos. */
+const vencerEspera = () => db.execute(sql`UPDATE knowledge_items SET disponible_desde = now()`);
+
 async function aporte(extra: Record<string, unknown> = {}) {
   const r = validarBrief({ autoria: 1, fuente: "claude-code", titulo: "Tema", que_hice: "Algo real.", ...extra });
   if (!r.ok) throw new Error(r.problemas.join());
@@ -104,7 +107,12 @@ describe("procesarAporte", () => {
       const { redactor } = redactorFalso(() => new ErrorRedaccion("timeout"));
       let r = await procesarAporte(db, redactor, item);
       expect(r.estado).toBe("RECEIVED");
+      // Con espera exponencial no se reintenta enseguida.
+      expect(await tomarSiguienteAporte(db)).toBeNull();
+      const [esperando] = await db.select().from(knowledgeItems);
+      expect(esperando!.disponibleDesde.getTime()).toBeGreaterThan(Date.now() + 30_000);
       for (let i = 1; i < MAX_INTENTOS; i++) {
+        await vencerEspera();
         const otra = await tomarSiguienteAporte(db);
         r = await procesarAporte(db, redactor, otra!);
       }
@@ -128,6 +136,7 @@ describe("procesarAporte", () => {
     expect((await procesarAporte(db, primero.redactor, item)).estado).toBe("RECEIVED");
 
     const segundo = redactorFalso();
+    await vencerEspera();
     const r = await procesarAporte(db, segundo.redactor, (await tomarSiguienteAporte(db))!);
     expect(r.canales.map((c) => c.estado)).toEqual(["EXISTENTE", "PENDING_APPROVAL"]);
     expect(segundo.llamadas.map((l) => l.perfil.canal)).toEqual(["instagram"]);
