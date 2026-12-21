@@ -21,6 +21,7 @@ const base: Borrador = {
   hashtags: ["arquitectura"],
   placas: [],
   media_brief: "",
+  imagen: { tipo: "frase", titulo: "Idea", subtitulo: "", carriles: [], columnas: [], destacado: "" },
   alt_text: "",
   afirmaciones: [],
   incertidumbres: [],

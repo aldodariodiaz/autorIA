@@ -38,6 +38,7 @@ const redactor: Redactor = {
         hashtags: [],
         placas: formato === "CAROUSEL" ? [{ titulo: "a", texto: "b" }, { titulo: "c", texto: "d" }] : [],
         media_brief: "",
+        imagen: { tipo: "frase", titulo: "Idea", subtitulo: "", carriles: [], columnas: [], destacado: "" },
         alt_text: "",
         afirmaciones: [],
         incertidumbres: [],

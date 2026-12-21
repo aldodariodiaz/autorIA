@@ -1,6 +1,7 @@
 "use server";
 
-import { BorradorSchema } from "@autoria/contracts";
+import { crearDisenadorClaude } from "@autoria/ai";
+import { BorradorSchema, TIPOS_IMAGEN, type Imagen } from "@autoria/contracts";
 import {
   aprobarVersion,
   cambiarCategoria,
@@ -16,6 +17,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { carrilesDesdeTexto, columnasDesdeTexto } from "@/lib/imagen";
 import { sesion } from "@/lib/sesion";
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -108,6 +110,19 @@ export async function rechazar(form: FormData): Promise<void> {
   );
 }
 
+function imagenDesdeForm(form: FormData): Imagen | undefined {
+  const tipo = texto(form, "imagen_tipo");
+  if (!(TIPOS_IMAGEN as readonly string[]).includes(tipo)) return undefined;
+  return {
+    tipo: tipo as Imagen["tipo"],
+    titulo: texto(form, "imagen_titulo").trim(),
+    subtitulo: texto(form, "imagen_subtitulo").trim(),
+    carriles: tipo === "flujo" ? carrilesDesdeTexto(texto(form, "imagen_carriles")) : [],
+    columnas: tipo === "comparacion" ? columnasDesdeTexto(texto(form, "imagen_columnas")) : [],
+    destacado: texto(form, "imagen_destacado").trim(),
+  };
+}
+
 export async function editar(form: FormData): Promise<void> {
   const contentId = texto(form, "contentId");
   const baseVersionId = texto(form, "baseVersionId");
@@ -128,8 +143,10 @@ export async function editar(form: FormData): Promise<void> {
       .map((h) => h.replace(/^#/, ""))
       .filter(Boolean),
     placas,
+    imagen: imagenDesdeForm(form) ?? base.borrador.imagen,
+    alt_text: form.has("alt_text") ? texto(form, "alt_text").trim() : base.borrador.alt_text,
   });
-  if (!parsed.success) volver(contentId, { error: "El borrador editado no es válido." });
+  if (!parsed.success) volver(contentId, { error: "El borrador editado no es válido (¿falta la imagen?)." });
   const borrador = parsed.data;
   await ejecutar(
     contentId,
@@ -146,5 +163,33 @@ export async function reintentar(form: FormData): Promise<void> {
     contentId,
     () => reintentarPublicacion(db(), tenantId, { publicacionId: texto(form, "publicacionId"), actor }),
     "Vuelve a la cola: se publica en el próximo minuto.",
+  );
+}
+
+/** Propone con IA la imagen de un contenido que no la tiene: crea una versión nueva (a reaprobar). */
+export async function proponerImagen(form: FormData): Promise<void> {
+  const contentId = texto(form, "contentId");
+  const baseVersionId = texto(form, "baseVersionId");
+  const { tenantId, actor } = await sesion();
+  const d = await obtenerContenido(db(), tenantId, contentId);
+  const base = d?.versiones.find((v) => v.id === baseVersionId);
+  if (!d || !base) volver(contentId, { error: "La versión base ya no existe; recargá la página." });
+  let propuesta;
+  try {
+    propuesta = await crearDisenadorClaude().disenar({ titulo: d.aporte.titulo, cuerpo: base.borrador.cuerpo });
+  } catch (e) {
+    volver(contentId, { error: `No pude proponer la imagen: ${e instanceof Error ? e.message.slice(0, 200) : "error"}` });
+  }
+  await ejecutar(
+    contentId,
+    () =>
+      editarContenido(db(), tenantId, {
+        contentId,
+        baseVersionId,
+        borrador: { ...base.borrador, imagen: propuesta.imagen, alt_text: propuesta.altText },
+        actor,
+        ia: { modelo: propuesta.modelo, promptVersion: propuesta.promptVersion },
+      }),
+    "Imagen propuesta en una versión nueva. Revisala, ajustala si hace falta y aprobala.",
   );
 }

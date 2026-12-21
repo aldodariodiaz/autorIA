@@ -26,6 +26,14 @@ const redactorDemo: Redactor = {
             ]
           : [],
         media_brief: "Diagrama de tres capas: backend, orquestador y colas.",
+        imagen: {
+          tipo: "flujo",
+          titulo: "Cada capa con una responsabilidad",
+          subtitulo: "",
+          carriles: [{ etiqueta: "", pasos: ["Backend", "Orquestador", "Colas"] }],
+          columnas: [],
+          destacado: "Backend",
+        },
         alt_text: "Diagrama de arquitectura en tres capas",
         afirmaciones: [{ texto: "Separar responsabilidades simplifica el mantenimiento", tipo: "experiencia" }],
         incertidumbres: ["Confirmá si querés mencionar la herramienta de automatización por nombre."],

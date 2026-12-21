@@ -57,3 +57,44 @@ describe("LinkedIn", () => {
     ).toBe(true);
   });
 });
+
+describe("LinkedIn con imagen", () => {
+  type Llamada = { url: string; method: string; body?: unknown };
+  function falso(estados: string[], fallarEn?: string) {
+    const llamadas: Llamada[] = [];
+    const f = (async (u: string | URL | Request, init?: RequestInit) => {
+      const url = String(u);
+      llamadas.push({ url, method: init?.method ?? "GET", body: typeof init?.body === "string" ? JSON.parse(init.body) : init?.body });
+      if (fallarEn && url.includes(fallarEn)) return new Response("no", { status: 400 });
+      if (url.includes("initializeUpload"))
+        return Response.json({ value: { uploadUrl: "https://upload.example/x", image: "urn:li:image:A1" } });
+      if (url.startsWith("https://upload.example")) return new Response(null, { status: 201 });
+      if (url.includes("/rest/images/")) return Response.json({ status: estados.shift() ?? "AVAILABLE" });
+      return new Response(null, { status: 201, headers: { "x-restli-id": "urn:li:share:7" } });
+    }) as typeof fetch;
+    return { f, llamadas };
+  }
+  const entrada = {
+    accessToken: "t",
+    autor: "urn:li:person:1",
+    borrador: { cuerpo: "Hola", hashtags: [] },
+    imagen: { png: Buffer.from([1, 2, 3]), altText: "Diagrama" },
+  };
+
+  it("sube, espera AVAILABLE y publica con la imagen", async () => {
+    const { f, llamadas } = falso(["PROCESSING", "AVAILABLE"]);
+    const r = await publicarEnLinkedIn(entrada, { fetchImpl: f, esperarMs: 1 });
+    expect(r.externalId).toBe("urn:li:share:7");
+    expect(llamadas.map((l) => l.method)).toEqual(["POST", "PUT", "GET", "GET", "POST"]);
+    expect(llamadas[0]!.body).toEqual({ initializeUploadRequest: { owner: "urn:li:person:1" } });
+    expect(llamadas.at(-1)!.body).toMatchObject({ content: { media: { id: "urn:li:image:A1", altText: "Diagrama" } } });
+  });
+
+  it("si la imagen falla, no crea el post y el error no es ambiguo", async () => {
+    const { f, llamadas } = falso([], "upload.example");
+    const e = await publicarEnLinkedIn(entrada, { fetchImpl: f, esperarMs: 1 }).catch((x) => x as ErrorPublicacion);
+    expect(e).toBeInstanceOf(ErrorPublicacion);
+    expect((e as ErrorPublicacion).ambiguo).toBe(false);
+    expect(llamadas.some((l) => l.url.endsWith("/rest/posts"))).toBe(false);
+  });
+});

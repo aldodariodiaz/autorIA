@@ -15,6 +15,7 @@
     "@autoria/core": "workspace:*",
     "@autoria/db": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "zod": "^4.6.0"
+    "zod": "^4.6.0",
+    "@autoria/media": "workspace:*"
   }
 }

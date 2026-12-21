@@ -16,6 +16,15 @@ function textoRevisable(b: Borrador): string {
     b.media_brief,
     b.alt_text,
     ...b.placas.flatMap((p) => [p.titulo, p.texto]),
+    ...(b.imagen
+      ? [
+          b.imagen.titulo,
+          b.imagen.subtitulo,
+          b.imagen.destacado,
+          ...b.imagen.carriles.flatMap((c) => [c.etiqueta, ...c.pasos]),
+          ...b.imagen.columnas.flatMap((c) => [c.titulo, ...c.items]),
+        ]
+      : []),
     ...b.afirmaciones.map((a) => a.texto),
   ].join("\n");
 }
@@ -70,6 +79,19 @@ export function revisarBorrador(
   }
   if (formato === "CAROUSEL" && (borrador.placas.length < 2 || borrador.placas.length > 10)) {
     bloqueantes.push(`Un carrusel necesita entre 2 y 10 placas; tiene ${borrador.placas.length}.`);
+  }
+
+  const im = borrador.imagen;
+  if (formato === "TEXT_IMAGE" && !im?.titulo.trim()) {
+    bloqueantes.push("El formato lleva imagen y falta la imagen representativa (tipo y título).");
+  }
+  if (im?.titulo.trim()) {
+    if (im.tipo === "flujo" && !im.carriles.some((c) => c.pasos.length >= 2)) {
+      advertencias.push("La imagen es un flujo sin pasos suficientes: revisala en la vista previa.");
+    }
+    if (im.tipo === "comparacion" && im.columnas.length !== 2) {
+      advertencias.push("La imagen es una comparación y no tiene exactamente dos columnas.");
+    }
   }
 
   for (const inc of borrador.incertidumbres) advertencias.push(`Incertidumbre: ${inc}`);

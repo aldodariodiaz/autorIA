@@ -1,6 +1,7 @@
 import { crearExtractorClaude, crearRedactorClaude } from "@autoria/ai";
 import {
   crearClienteTelegram,
+  ErrorPublicacion,
   mensajeResultado,
   procesarAporte,
   procesarPublicaciones,
@@ -9,6 +10,7 @@ import {
   tomarSiguienteAporte,
 } from "@autoria/core";
 import { crearDb } from "@autoria/db";
+import { renderImagen } from "@autoria/media";
 import { setTimeout as esperar } from "node:timers/promises";
 import { z } from "zod";
 
@@ -66,7 +68,21 @@ async function publicar(): Promise<void> {
   await procesarPublicaciones({
     db,
     publicadores: {
-      linkedin: (e) => publicarEnLinkedIn({ ...e, version: env.LINKEDIN_API_VERSION }),
+      // La imagen se dibuja desde la especificación de la versión aprobada (incluida en su hash).
+      linkedin: async (e) =>
+        publicarEnLinkedIn({
+          ...e,
+          imagen: e.borrador.imagen?.titulo.trim()
+            ? {
+                // Si el dibujo falla todavía no se envió nada: error NO ambiguo (pasa a manual).
+                png: await renderImagen(e.borrador.imagen).catch((x: unknown) => {
+                  throw new ErrorPublicacion(`No pude dibujar la imagen: ${x instanceof Error ? x.message : String(x)}`, false);
+                }),
+                altText: e.borrador.alt_text || e.borrador.imagen.titulo,
+              }
+            : undefined,
+          version: env.LINKEDIN_API_VERSION,
+        }),
     },
     clave: env.AUTORIA_CLAVE_CIFRADO,
     notificar,

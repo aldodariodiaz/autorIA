@@ -11,6 +11,7 @@ COPY packages/ai/package.json packages/ai/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
 COPY packages/db/package.json packages/db/
+COPY packages/media/package.json packages/media/
 RUN pnpm install --frozen-lockfile
 
 COPY . .

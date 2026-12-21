@@ -24,6 +24,7 @@ function borrador(entrada: EntradaRedaccion, cuerpo?: string): Borrador {
     hashtags: ["arquitectura"],
     placas: carrusel ? [1, 2, 3].map((n) => ({ titulo: `Placa ${n}`, texto: "..." })) : [],
     media_brief: "Diagrama",
+    imagen: { tipo: "frase", titulo: "Idea", subtitulo: "", carriles: [], columnas: [], destacado: "" },
     alt_text: "Diagrama",
     afirmaciones: [],
     incertidumbres: [],
@@ -78,7 +79,7 @@ describe("procesarAporte", () => {
     expect(versiones).toHaveLength(2);
     for (const v of versiones) expect(v.hash).toBe(hashCanonico(v.borrador));
     const formatos = (await db.select().from(contents)).map((c) => c.formato).sort();
-    expect(formatos).toEqual(["CAROUSEL", "TEXT"]);
+    expect(formatos).toEqual(["CAROUSEL", "TEXT_IMAGE"]);
   });
 
   it("reintenta una vez con correcciones si hay una fuga y queda limpio", async () => {

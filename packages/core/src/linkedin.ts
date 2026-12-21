@@ -90,25 +90,89 @@ export function comentarioLinkedIn(b: Pick<Borrador, "cuerpo" | "hashtags">): st
 
 export const urlPostLinkedIn = (urn: string) => `https://www.linkedin.com/feed/update/${urn}/`;
 
-/** Publica un post de texto. Devuelve el URN del post. Lanza ErrorPublicacion. */
+const cabecerasRest = (accessToken: string, version: string) => ({
+  authorization: `Bearer ${accessToken}`,
+  "content-type": "application/json",
+  "x-restli-protocol-version": "2.0.0",
+  "linkedin-version": version,
+});
+
+/**
+ * Sube una imagen (Images API) y espera a que esté AVAILABLE. Cualquier falla acá es NO ambigua:
+ * todavía no se creó ningún post.
+ */
+export async function subirImagenLinkedIn(
+  entrada: { accessToken: string; autor: string; png: Buffer; version?: string },
+  opciones: { fetchImpl?: typeof fetch; esperarMs?: number; intentos?: number } = {},
+): Promise<string> {
+  const fetchImpl = opciones.fetchImpl ?? fetch;
+  const version = entrada.version ?? "202611";
+  const fallo = (m: string) => new ErrorPublicacion(`Imagen no subida (no se publicó nada): ${m}`, false);
+  try {
+    const ini = await fetchImpl(`${API}/rest/images?action=initializeUpload`, {
+      method: "POST",
+      headers: cabecerasRest(entrada.accessToken, version),
+      body: JSON.stringify({ initializeUploadRequest: { owner: entrada.autor } }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const j = (await ini.json().catch(() => ({}))) as { value?: { uploadUrl?: string; image?: string } };
+    if (!ini.ok || !j.value?.uploadUrl || !j.value.image) throw fallo(`initializeUpload ${ini.status}`);
+    const subida = await fetchImpl(j.value.uploadUrl, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${entrada.accessToken}` },
+      body: new Uint8Array(entrada.png),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!subida.ok) throw fallo(`upload ${subida.status}`);
+    const urn = j.value.image;
+    for (let i = 0; i < (opciones.intentos ?? 15); i++) {
+      const e = await fetchImpl(`${API}/rest/images/${encodeURIComponent(urn)}`, {
+        headers: cabecerasRest(entrada.accessToken, version),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const estado = ((await e.json().catch(() => ({}))) as { status?: string }).status;
+      if (estado === "AVAILABLE") return urn;
+      if (estado === "PROCESSING_FAILED") throw fallo("LinkedIn no pudo procesar la imagen");
+      await new Promise((r) => setTimeout(r, opciones.esperarMs ?? 2000));
+    }
+    throw fallo("la imagen no quedó disponible a tiempo");
+  } catch (e) {
+    if (e instanceof ErrorPublicacion) throw e;
+    throw fallo(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** Publica un post (con imagen opcional). Devuelve el URN del post. Lanza ErrorPublicacion. */
 export async function publicarEnLinkedIn(
-  entrada: { accessToken: string; autor: string; borrador: Pick<Borrador, "cuerpo" | "hashtags">; version?: string },
-  opciones: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+  entrada: {
+    accessToken: string;
+    autor: string;
+    borrador: Pick<Borrador, "cuerpo" | "hashtags">;
+    imagen?: { png: Buffer; altText: string };
+    version?: string;
+  },
+  opciones: { fetchImpl?: typeof fetch; timeoutMs?: number; esperarMs?: number } = {},
 ): Promise<{ externalId: string; url: string }> {
   const fetchImpl = opciones.fetchImpl ?? fetch;
+  const version = entrada.version ?? "202611";
+  const media = entrada.imagen
+    ? {
+        id: await subirImagenLinkedIn(
+          { accessToken: entrada.accessToken, autor: entrada.autor, png: entrada.imagen.png, version },
+          { fetchImpl, esperarMs: opciones.esperarMs },
+        ),
+        altText: entrada.imagen.altText.slice(0, 4000),
+      }
+    : null;
   let r: Response;
   try {
     r = await fetchImpl(`${API}/rest/posts`, {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${entrada.accessToken}`,
-        "content-type": "application/json",
-        "x-restli-protocol-version": "2.0.0",
-        "linkedin-version": entrada.version ?? "202611",
-      },
+      headers: cabecerasRest(entrada.accessToken, version),
       body: JSON.stringify({
         author: entrada.autor,
         commentary: comentarioLinkedIn(entrada.borrador),
+        ...(media ? { content: { media } } : {}),
         visibility: "PUBLIC",
         distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
         lifecycleState: "PUBLISHED",

@@ -183,7 +183,14 @@ export async function listarContenidos(
 export async function editarContenido(
   db: Db,
   tenantId: string,
-  entrada: { contentId: string; baseVersionId: string; borrador: Borrador; actor: string },
+  entrada: {
+    contentId: string;
+    baseVersionId: string;
+    borrador: Borrador;
+    actor: string;
+    /** Versión generada por IA a pedido del usuario (p. ej. proponer imagen). Por defecto, humana. */
+    ia?: { modelo: string; promptVersion: string };
+  },
 ): Promise<ContentVersion> {
   const parsed = BorradorSchema.safeParse(entrada.borrador);
   if (!parsed.success) throw new ErrorDominio("INVALIDO", "El borrador no cumple el esquema");
@@ -214,9 +221,9 @@ export async function editarContenido(
         borrador,
         hash,
         revision,
-        autor: "HUMANO",
-        modelo: null,
-        promptVersion: null,
+        autor: entrada.ia ? "IA" : "HUMANO",
+        modelo: entrada.ia?.modelo ?? null,
+        promptVersion: entrada.ia?.promptVersion ?? null,
       })
       .returning();
     await tx

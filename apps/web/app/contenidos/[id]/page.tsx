@@ -1,11 +1,12 @@
-import { CATEGORIAS, ETIQUETA_CATEGORIA, type Borrador } from "@autoria/contracts";
+import { CATEGORIAS, ETIQUETA_CATEGORIA, TIPOS_IMAGEN, type Borrador } from "@autoria/contracts";
 import { ACTIVAS, aLocal, cuentaDelPerfil, obtenerContenido, puedePublicarSola, sugerirHueco, ultimaCategoriaPublicada } from "@autoria/core";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { ETIQUETA_ESTADO, ETIQUETA_PUBLICACION, fecha, fechaEn, nombreCanal } from "@/lib/formato";
 import { sesion } from "@/lib/sesion";
-import { aprobar, categoria, desprogramar, editar, publicada, rechazar, reintentar } from "./actions";
+import { carrilesATexto, columnasATexto } from "@/lib/imagen";
+import { aprobar, categoria, desprogramar, editar, proponerImagen, publicada, rechazar, reintentar } from "./actions";
 
 /** Campos ocultos que atan la decisión a la versión exacta que se está viendo. */
 function Version({ contentId, versionId, hash }: { contentId: string; versionId: string; hash: string }) {
@@ -20,27 +21,26 @@ function Version({ contentId, versionId, hash }: { contentId: string; versionId:
 
 export const dynamic = "force-dynamic";
 
-function PreviewLinkedIn({ b }: { b: Borrador }) {
+function PreviewLinkedIn({ b, versionId }: { b: Borrador; versionId: string }) {
   return (
     <div className="preview linkedin">
       <p className="cuerpo">{b.cuerpo}</p>
       {b.hashtags.length > 0 && <p className="hashtags">{b.hashtags.map((h) => `#${h}`).join(" ")}</p>}
+      {b.imagen?.titulo.trim() && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="imagen" src={`/api/media/${versionId}/imagen`} alt={b.alt_text || b.imagen.titulo} />
+      )}
     </div>
   );
 }
 
-function PreviewInstagram({ b }: { b: Borrador }) {
+function PreviewInstagram({ b, versionId }: { b: Borrador; versionId: string }) {
   return (
     <div className="preview instagram">
       <div className="placas">
         {b.placas.map((p, i) => (
-          <div className="placa" key={i}>
-            <span className="num">
-              {i + 1}/{b.placas.length}
-            </span>
-            <strong>{p.titulo}</strong>
-            <p>{p.texto}</p>
-          </div>
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="placa-img" key={i} src={`/api/media/${versionId}/${i}`} alt={`${i + 1}/${b.placas.length}: ${p.titulo}`} />
         ))}
       </div>
       <p className="cuerpo">{b.cuerpo}</p>
@@ -198,7 +198,14 @@ export default async function Contenido({
         </section>
       )}
 
-      {d.content.canal === "linkedin" ? <PreviewLinkedIn b={b} /> : <PreviewInstagram b={b} />}
+      {d.content.canal === "linkedin" ? <PreviewLinkedIn b={b} versionId={v.id} /> : <PreviewInstagram b={b} versionId={v.id} />}
+      {d.content.canal === "linkedin" && !b.imagen?.titulo.trim() && d.content.estado !== "PUBLISHED" && (
+        <form action={proponerImagen} className="en-linea">
+          <input type="hidden" name="contentId" value={d.content.id} />
+          <input type="hidden" name="baseVersionId" value={v.id} />
+          <button>Proponer imagen con IA (crea la versión {v.numero + 1})</button>
+        </form>
+      )}
 
       {(v.revision.bloqueantes.length > 0 || v.revision.advertencias.length > 0) && (
         <section className="revision">
@@ -266,6 +273,46 @@ export default async function Contenido({
             Hashtags (separados por espacio)
             <input name="hashtags" defaultValue={b.hashtags.join(" ")} />
           </label>
+          {d.content.canal === "linkedin" && (
+            <fieldset>
+              <legend>Imagen</legend>
+              <label>
+                Tipo
+                <select name="imagen_tipo" defaultValue={b.imagen?.tipo ?? ""}>
+                  <option value="">Sin imagen</option>
+                  {TIPOS_IMAGEN.map((t) => (
+                    <option key={t} value={t}>
+                      {t === "frase" ? "Frase" : t === "flujo" ? "Flujo (pasos)" : "Comparación (2 columnas)"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Título
+                <input name="imagen_titulo" defaultValue={b.imagen?.titulo ?? ""} />
+              </label>
+              <label>
+                Bajada (opcional)
+                <input name="imagen_subtitulo" defaultValue={b.imagen?.subtitulo ?? ""} />
+              </label>
+              <label>
+                Flujo: un carril por línea, «Etiqueta: paso / paso / paso»
+                <textarea name="imagen_carriles" rows={3} defaultValue={carrilesATexto(b.imagen)} />
+              </label>
+              <label>
+                Comparación: una columna por línea, «Título: ítem; ítem»
+                <textarea name="imagen_columnas" rows={2} defaultValue={columnasATexto(b.imagen)} />
+              </label>
+              <label>
+                Destacado (texto exacto de un paso o ítem)
+                <input name="imagen_destacado" defaultValue={b.imagen?.destacado ?? ""} />
+              </label>
+              <label>
+                Texto alternativo
+                <input name="alt_text" defaultValue={b.alt_text} />
+              </label>
+            </fieldset>
+          )}
           <button>Guardar como nueva versión</button>
         </form>
       </details>

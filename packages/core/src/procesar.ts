@@ -18,7 +18,7 @@ export const MINUTOS_ABANDONO = 10;
 export const ESPERA_BASE_MS = 60_000;
 
 const FORMATO_POR_CANAL: Record<"linkedin" | "instagram", Formato> = {
-  linkedin: "TEXT",
+  linkedin: "TEXT_IMAGE",
   instagram: "CAROUSEL",
 };
 

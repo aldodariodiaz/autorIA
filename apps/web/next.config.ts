@@ -6,7 +6,7 @@ if (existsSync("../../.env")) process.loadEnvFile("../../.env");
 
 const config: NextConfig = {
   transpilePackages: ["@autoria/ai", "@autoria/contracts", "@autoria/core", "@autoria/db"],
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "@resvg/resvg-js"],
   poweredByHeader: false,
 };
 
