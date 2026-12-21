@@ -1,0 +1,16 @@
+{
+  "name": "@autoria/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env --experimental-strip-types src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@autoria/ai": "workspace:*",
+    "@autoria/core": "workspace:*",
+    "@autoria/db": "workspace:*",
+    "zod": "^4.6.0"
+  }
+}

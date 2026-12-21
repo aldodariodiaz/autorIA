@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hashCanonico } from "./canonico.ts";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
@@ -93,20 +93,7 @@ export function parsearBriefTexto(textoLibre: string, fuentePorDefecto: Brief["f
   return validarBrief({ fuente: fuentePorDefecto, ...obj });
 }
 
-function canonico(valor: unknown): unknown {
-  if (Array.isArray(valor)) return valor.map(canonico);
-  if (valor && typeof valor === "object") {
-    return Object.fromEntries(
-      Object.entries(valor as Record<string, unknown>)
-        .filter(([, v]) => v !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([k, v]) => [k, canonico(v)]),
-    );
-  }
-  return valor;
-}
-
 /** Hash estable del brief validado, usado como clave de idempotencia. */
 export function hashBrief(brief: Brief): string {
-  return createHash("sha256").update(JSON.stringify(canonico(brief))).digest("hex");
+  return hashCanonico(brief);
 }

@@ -1,6 +1,7 @@
-import { CANALES, FUENTES, type Brief } from "@autoria/contracts";
+import { CANALES, FORMATOS, FUENTES, type Borrador, type Brief } from "@autoria/contracts";
 import { sql } from "drizzle-orm";
 import {
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -110,6 +111,8 @@ export const knowledgeItems = pgTable(
     categoria: text("categoria"),
     sensibilidad: sensibilidad("sensibilidad"),
     estado: estadoConocimiento("estado").notNull().default("RECEIVED"),
+    intentos: integer("intentos").notNull().default(0),
+    ultimoError: text("ultimo_error"),
     recibidoEn: timestamp("recibido_en", { withTimezone: true }).notNull().defaultNow(),
     ...timestamps(),
   },
@@ -120,7 +123,87 @@ export const knowledgeItems = pgTable(
   ],
 );
 
+export const formato = pgEnum("formato", FORMATOS);
+export const estadoContenido = pgEnum("estado_contenido", [
+  "DRAFT",
+  "GENERATING",
+  "REVIEWING",
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "CHANGES_REQUESTED",
+  "REJECTED",
+]);
+export const autorVersion = pgEnum("autor_version", ["IA", "HUMANO"]);
+
+export const contents = pgTable(
+  "contents",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull(),
+    knowledgeItemId: uuid("knowledge_item_id").notNull(),
+    profileId: uuid("profile_id").notNull(),
+    canal: canal("canal").notNull(),
+    formato: formato("formato").notNull(),
+    estado: estadoContenido("estado").notNull().default("DRAFT"),
+    ...timestamps(),
+  },
+  (t) => [
+    // FKs compuestas: un contenido solo referencia aporte y perfil de su mismo tenant.
+    foreignKey({
+      columns: [t.tenantId, t.knowledgeItemId],
+      foreignColumns: [knowledgeItems.tenantId, knowledgeItems.id],
+      name: "contents_knowledge_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.tenantId, t.profileId],
+      foreignColumns: [editorialProfiles.tenantId, editorialProfiles.id],
+      name: "contents_profile_fk",
+    }),
+    foreignKey({ columns: [t.tenantId], foreignColumns: [tenants.id], name: "contents_tenant_fk" }).onDelete(
+      "cascade",
+    ),
+    unique("contents_tenant_id_uq").on(t.tenantId, t.id),
+    // v0: un contenido por aporte y perfil (idempotencia de la generación).
+    unique("contents_aporte_perfil_uq").on(t.tenantId, t.knowledgeItemId, t.profileId),
+    index("contents_tenant_estado_idx").on(t.tenantId, t.estado),
+  ],
+);
+
+export type RevisionVersion = {
+  bloqueantes: string[];
+  advertencias: string[];
+};
+
+/** Versiones INMUTABLES: un trigger en la base impide UPDATE (ver migración 0001). */
+export const contentVersions = pgTable(
+  "content_versions",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull(),
+    contentId: uuid("content_id").notNull(),
+    numero: integer("numero").notNull(),
+    borrador: jsonb("borrador").$type<Borrador>().notNull(),
+    hash: text("hash").notNull(),
+    revision: jsonb("revision").$type<RevisionVersion>().notNull(),
+    autor: autorVersion("autor").notNull(),
+    modelo: text("modelo"),
+    promptVersion: text("prompt_version"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.contentId],
+      foreignColumns: [contents.tenantId, contents.id],
+      name: "content_versions_content_fk",
+    }).onDelete("cascade"),
+    unique("content_versions_numero_uq").on(t.contentId, t.numero),
+    unique("content_versions_tenant_id_uq").on(t.tenantId, t.id),
+  ],
+);
+
 export type Tenant = typeof tenants.$inferSelect;
+export type Content = typeof contents.$inferSelect;
+export type ContentVersion = typeof contentVersions.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type EditorialProfile = typeof editorialProfiles.$inferSelect;
 export type KnowledgeItem = typeof knowledgeItems.$inferSelect;

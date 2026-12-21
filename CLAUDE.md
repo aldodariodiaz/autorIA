@@ -24,4 +24,4 @@ Fuente de verdad de producto: [docs/AUTORIA.md](docs/AUTORIA.md). Alcance actual
 
 ## Comandos
 
-- `pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm db:up` · `pnpm db:migrate` · `pnpm --filter @autoria/web dev` (puerto 3470)
+- `pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm db:up` · `pnpm db:migrate` · `pnpm --filter @autoria/web dev` (puerto 3470) · `pnpm worker`

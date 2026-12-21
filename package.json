@@ -10,6 +10,7 @@
     "db:migrate": "pnpm --filter @autoria/db migrate",
     "db:seed": "pnpm --filter @autoria/db seed",
     "db:generate": "pnpm --filter @autoria/db generate",
+    "worker": "pnpm --filter @autoria/worker start",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {

@@ -1,0 +1,145 @@
+import { ErrorRedaccion, type Redactor } from "@autoria/ai";
+import { hashCanonico, type Formato } from "@autoria/contracts";
+import {
+  contents,
+  contentVersions,
+  editorialProfiles,
+  knowledgeItems,
+  type Db,
+  type KnowledgeItem,
+} from "@autoria/db";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { revisarBorrador, type Revision } from "./revision.ts";
+
+export const MAX_INTENTOS = 3;
+/** Un aporte en PROCESSING más tiempo que esto se considera abandonado (worker caído). */
+export const MINUTOS_ABANDONO = 10;
+
+const FORMATO_POR_CANAL: Record<"linkedin" | "instagram", Formato> = {
+  linkedin: "TEXT",
+  instagram: "CAROUSEL",
+};
+
+/**
+ * Reclama el siguiente aporte pendiente de forma atómica (FOR UPDATE SKIP LOCKED):
+ * dos workers nunca toman el mismo aporte.
+ */
+export async function tomarSiguienteAporte(db: Db): Promise<KnowledgeItem | null> {
+  const r = await db.execute<{ id: string; tenant_id: string }>(sql`
+    UPDATE knowledge_items
+       SET estado = 'PROCESSING', intentos = intentos + 1, updated_at = now()
+     WHERE id = (
+       SELECT id FROM knowledge_items
+        WHERE estado = 'RECEIVED'
+           OR (estado = 'PROCESSING' AND updated_at < now() - make_interval(mins => ${MINUTOS_ABANDONO}))
+        ORDER BY recibido_en
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+     )
+     RETURNING id, tenant_id`);
+  const fila = r.rows[0];
+  if (!fila) return null;
+  const [item] = await db
+    .select()
+    .from(knowledgeItems)
+    .where(and(eq(knowledgeItems.tenantId, fila.tenant_id), eq(knowledgeItems.id, fila.id)));
+  return item ?? null;
+}
+
+export type ResultadoCanal = {
+  canal: "linkedin" | "instagram";
+  estado: "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "OMITIDO" | "EXISTENTE";
+  contentId?: string;
+  revision?: Revision;
+  motivo?: string;
+};
+
+export type ResultadoProceso =
+  | { itemId: string; estado: "READY"; canales: ResultadoCanal[] }
+  | { itemId: string; estado: "RECEIVED" | "FAILED"; error: string; canales: ResultadoCanal[] };
+
+async function generarCanal(
+  db: Db,
+  redactor: Redactor,
+  item: KnowledgeItem,
+  canal: "linkedin" | "instagram",
+): Promise<ResultadoCanal> {
+  const [perfil] = await db
+    .select()
+    .from(editorialProfiles)
+    .where(
+      and(
+        eq(editorialProfiles.tenantId, item.tenantId),
+        eq(editorialProfiles.canal, canal),
+        eq(editorialProfiles.estado, "ACTIVE"),
+      ),
+    )
+    .orderBy(asc(editorialProfiles.nombre))
+    .limit(1);
+  if (!perfil) return { canal, estado: "OMITIDO", motivo: `No hay perfil editorial activo para ${canal}` };
+
+  const [existente] = await db
+    .select({ id: contents.id })
+    .from(contents)
+    .where(
+      and(
+        eq(contents.tenantId, item.tenantId),
+        eq(contents.knowledgeItemId, item.id),
+        eq(contents.profileId, perfil.id),
+      ),
+    );
+  if (existente) return { canal, estado: "EXISTENTE", contentId: existente.id };
+
+  const formato = FORMATO_POR_CANAL[canal];
+  const entrada = { brief: item.brief, perfil, formato };
+  let resultado = await redactor.redactar(entrada);
+  let revision = revisarBorrador(resultado.borrador, { brief: item.brief, canal, formato });
+  if (revision.bloqueantes.length) {
+    // Un único reintento guiado por la revisión; si persiste, queda para corrección humana.
+    resultado = await redactor.redactar({ ...entrada, correcciones: revision.bloqueantes });
+    revision = revisarBorrador(resultado.borrador, { brief: item.brief, canal, formato });
+  }
+  const estado = revision.bloqueantes.length ? "CHANGES_REQUESTED" : "PENDING_APPROVAL";
+
+  const contentId = await db.transaction(async (tx) => {
+    const [content] = await tx
+      .insert(contents)
+      .values({ tenantId: item.tenantId, knowledgeItemId: item.id, profileId: perfil.id, canal, formato, estado })
+      .returning({ id: contents.id });
+    await tx.insert(contentVersions).values({
+      tenantId: item.tenantId,
+      contentId: content!.id,
+      numero: 1,
+      borrador: resultado.borrador,
+      hash: hashCanonico(resultado.borrador),
+      revision,
+      autor: "IA",
+      modelo: resultado.modelo,
+      promptVersion: resultado.promptVersion,
+    });
+    return content!.id;
+  });
+  return { canal, estado, contentId, revision };
+}
+
+/** Genera un borrador por canal del brief. Idempotente: reprocesar no duplica contenidos. */
+export async function procesarAporte(db: Db, redactor: Redactor, item: KnowledgeItem): Promise<ResultadoProceso> {
+  const canales: ResultadoCanal[] = [];
+  try {
+    for (const canal of item.brief.canales) canales.push(await generarCanal(db, redactor, item, canal));
+  } catch (e) {
+    const mensaje = e instanceof Error ? e.message : String(e);
+    const recuperable = !(e instanceof ErrorRedaccion) || e.recuperable;
+    const estado = recuperable && item.intentos < MAX_INTENTOS ? "RECEIVED" : "FAILED";
+    await db
+      .update(knowledgeItems)
+      .set({ estado, ultimoError: mensaje.slice(0, 2000) })
+      .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)));
+    return { itemId: item.id, estado, error: mensaje, canales };
+  }
+  await db
+    .update(knowledgeItems)
+    .set({ estado: "READY", ultimoError: null })
+    .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)));
+  return { itemId: item.id, estado: "READY", canales };
+}

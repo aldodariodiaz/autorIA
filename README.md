@@ -22,6 +22,7 @@ pnpm db:migrate
 pnpm db:seed              # tenant "personal" + perfiles LinkedIn/Instagram
 pnpm test                 # unitarias + integración (usa la base autoria_test)
 pnpm --filter @autoria/web dev   # panel en http://localhost:3470
+pnpm worker                      # genera borradores (requiere ANTHROPIC_API_KEY)
 pnpm typecheck
 ```
 
@@ -37,7 +38,9 @@ Cambios de esquema: editar `packages/db/src/schema.ts` y correr `pnpm db:generat
 | Panel Next.js (lista de aportes), `GET /api/health`, config validada | hecho |
 | `POST /api/contributions` (Bearer token, JSON o YAML, idempotente) | hecho |
 | MCP (`/api/mcp`, herramientas `autoria_enviar_aporte` y `autoria_listar_aportes`) + skill `/autoria` | hecho |
-| Bot de Telegram, generación de borradores | pendiente |
+| Worker: generación de borradores LinkedIn (texto) e Instagram (carrusel) con Claude Opus 5.5, revisión determinística (fugas, resultados sin respaldo, límites), versiones inmutables con hash | hecho |
+| Panel de revisión y aprobación | pendiente |
+| Bot de Telegram | pendiente |
 
 ## Enviar un aporte por API
 
