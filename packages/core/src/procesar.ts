@@ -1,4 +1,4 @@
-import { ErrorRedaccion, type Redactor } from "@autoria/ai";
+import { ErrorRedaccion, type Extractor, type Redactor } from "@autoria/ai";
 import { hashCanonico, type Formato } from "@autoria/contracts";
 import {
   contents,
@@ -57,8 +57,8 @@ export type ResultadoCanal = {
 };
 
 export type ResultadoProceso =
-  | { itemId: string; estado: "READY"; canales: ResultadoCanal[] }
-  | { itemId: string; estado: "RECEIVED" | "FAILED"; error: string; canales: ResultadoCanal[] };
+  | { itemId: string; titulo: string; estado: "READY"; canales: ResultadoCanal[] }
+  | { itemId: string; titulo: string; estado: "RECEIVED" | "FAILED"; error: string; canales: ResultadoCanal[] };
 
 async function generarCanal(
   db: Db,
@@ -125,9 +125,16 @@ async function generarCanal(
 }
 
 /** Genera un borrador por canal del brief. Idempotente: reprocesar no duplica contenidos. */
-export async function procesarAporte(db: Db, redactor: Redactor, item: KnowledgeItem): Promise<ResultadoProceso> {
+export async function procesarAporte(
+  db: Db,
+  redactor: Redactor,
+  itemOriginal: KnowledgeItem,
+  opciones: { extractor?: Extractor } = {},
+): Promise<ResultadoProceso> {
   const canales: ResultadoCanal[] = [];
+  let item = itemOriginal;
   try {
+    if (item.requiereExtraccion) item = await extraerBrief(db, item, opciones.extractor);
     for (const canal of item.brief.canales) canales.push(await generarCanal(db, redactor, item, canal));
   } catch (e) {
     const mensaje = e instanceof Error ? e.message : String(e);
@@ -142,11 +149,27 @@ export async function procesarAporte(db: Db, redactor: Redactor, item: Knowledge
         disponibleDesde: new Date(Date.now() + ESPERA_BASE_MS * 4 ** (item.intentos - 1)),
       })
       .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)));
-    return { itemId: item.id, estado, error: mensaje, canales };
+    return { itemId: item.id, titulo: item.titulo, estado, error: mensaje, canales };
   }
   await db
     .update(knowledgeItems)
     .set({ estado: "READY", ultimoError: null })
     .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)));
-  return { itemId: item.id, estado: "READY", canales };
+  return { itemId: item.id, titulo: item.titulo, estado: "READY", canales };
+}
+
+/**
+ * Convierte texto libre en brief completo (extractor IA). El hash original se conserva
+ * como clave de idempotencia; los canales pedidos en el aporte se respetan.
+ */
+async function extraerBrief(db: Db, item: KnowledgeItem, extractor: Extractor | undefined): Promise<KnowledgeItem> {
+  if (!extractor) throw new ErrorRedaccion("El aporte requiere extracción y no hay extractor configurado", false);
+  const { brief } = await extractor.extraer(item.textoOriginal ?? item.brief.que_hice, item.fuente);
+  const completo = { ...brief, canales: item.brief.canales };
+  const [actualizado] = await db
+    .update(knowledgeItems)
+    .set({ brief: completo, titulo: completo.titulo, requiereExtraccion: false })
+    .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)))
+    .returning();
+  return actualizado!;
 }

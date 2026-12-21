@@ -1,7 +1,7 @@
 import { hashBrief, type Brief } from "@autoria/contracts";
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "./client.ts";
-import { knowledgeItems, type KnowledgeItem } from "./schema.ts";
+import { knowledgeItems, type KnowledgeItem, type OrigenAporte } from "./schema.ts";
 
 // Toda función recibe tenantId explícito y filtra por él: no hay acceso sin tenant.
 
@@ -9,7 +9,7 @@ export async function registrarAporte(
   db: Db,
   tenantId: string,
   brief: Brief,
-  opciones: { textoOriginal?: string } = {},
+  opciones: { textoOriginal?: string; requiereExtraccion?: boolean; origen?: OrigenAporte } = {},
 ): Promise<{ item: KnowledgeItem; creado: boolean }> {
   const briefHash = hashBrief(brief);
   const [creado] = await db
@@ -21,6 +21,8 @@ export async function registrarAporte(
       brief,
       briefHash,
       textoOriginal: opciones.textoOriginal,
+      requiereExtraccion: opciones.requiereExtraccion ?? false,
+      origen: opciones.origen,
     })
     .onConflictDoNothing({ target: [knowledgeItems.tenantId, knowledgeItems.briefHash] })
     .returning();

@@ -1,6 +1,6 @@
 # Deploy en atom (homelab)
 
-Stack `autoria-prod` en `/home/dario/autoria` (clon de este repo). El panel queda en `127.0.0.1:3470` y sale a internet solo por el Cloudflare Tunnel del nodo (`autoria.didatic.dev`), protegido con Cloudflare Access.
+Stack `autoria-prod` en `/home/dario/autoria-stack` (clon de este repo). El panel queda en `127.0.0.1:3470` y sale a internet solo por el Cloudflare Tunnel del nodo (`autoria.didatic.dev`), protegido con Cloudflare Access.
 
 ## Servicios
 
@@ -14,7 +14,7 @@ Stack `autoria-prod` en `/home/dario/autoria` (clon de este repo). El panel qued
 ## Primera instalación
 
 ```bash
-git clone https://github.com/aldodariodiaz/autorIA.git ~/autoria && cd ~/autoria
+git clone https://github.com/aldodariodiaz/autorIA.git ~/autoria-stack && cd ~/autoria-stack
 umask 077 && cat > .env <<EOT
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 AUTORIA_API_TOKEN=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
@@ -30,13 +30,13 @@ curl -s http://127.0.0.1:3470/api/health
 Cargar `ANTHROPIC_API_KEY` en `.env` y levantar el worker:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d worker
+docker compose -f docker-compose.prod.yml up -d --force-recreate worker   # --force-recreate: compose no detecta cambios en .env
 ```
 
 ## Actualizar
 
 ```bash
-cd ~/autoria && git pull && docker compose -f docker-compose.prod.yml up -d --build --wait && docker image prune -f
+cd ~/autoria-stack && git pull && docker compose -f docker-compose.prod.yml up -d --build --wait && docker image prune -f
 ```
 
 ## Exposición pública
@@ -59,3 +59,10 @@ cd ~/autoria && git pull && docker compose -f docker-compose.prod.yml up -d --bu
 - Logs: `docker compose -f docker-compose.prod.yml logs -f worker web`
 - Base: `docker compose -f docker-compose.prod.yml exec db psql -U autoria`
 - Pendiente: respaldo diario de la base (como `operaria`).
+
+## Bot de Telegram
+
+1. Variables en `.env`: `APP_BASE_URL=https://autoria.didatic.dev`, `TELEGRAM_BOT_TOKEN` (de @BotFather), `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`), `TELEGRAM_ALLOWED_USER_IDS` (IDs separados por coma; el bot le dice su ID a quien no está autorizado).
+2. Cloudflare Access: agregar `autoria.didatic.dev/api/telegram` a la app de bypass `AutorIA API`.
+3. Recrear web y worker: `docker compose -f docker-compose.prod.yml up -d --force-recreate web worker`.
+4. Registrar el webhook: `docker compose -f docker-compose.prod.yml run --rm --no-deps -w /app/apps/worker worker node src/telegram-webhook.ts`.

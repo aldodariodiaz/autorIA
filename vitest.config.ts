@@ -10,7 +10,7 @@ export default defineConfig({
       {
         test: {
           name: "integracion",
-          include: ["packages/db/**/*.test.ts", "packages/core/test/procesar.test.ts", "packages/core/test/aprobacion.test.ts", "apps/web/**/*.test.ts"],
+          include: ["packages/db/**/*.test.ts", "packages/core/test/procesar.test.ts", "packages/core/test/aprobacion.test.ts", "packages/core/test/telegram.test.ts", "apps/web/**/*.test.ts"],
           globalSetup: ["packages/db/test/global-setup.ts"],
           fileParallelism: false,
         },

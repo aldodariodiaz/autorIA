@@ -29,6 +29,13 @@
       "when": 1797857146222,
       "tag": "0003_reintentos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797864878372,
+      "tag": "0004_telegram",
+      "breakpoints": true
     }
   ]
 }

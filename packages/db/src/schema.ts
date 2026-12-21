@@ -1,6 +1,7 @@
 import { CANALES, FORMATOS, FUENTES, type Borrador, type Brief } from "@autoria/contracts";
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   foreignKey,
   index,
   integer,
@@ -93,6 +94,8 @@ export const editorialProfiles = pgTable(
   ],
 );
 
+export type OrigenAporte = { canal: "telegram"; chatId: number; messageId: number };
+
 export const knowledgeItems = pgTable(
   "knowledge_items",
   {
@@ -107,6 +110,10 @@ export const knowledgeItems = pgTable(
     briefHash: text("brief_hash").notNull(),
     /** Texto libre original (p. ej. mensaje de Telegram), PRIVADO. */
     textoOriginal: text("texto_original"),
+    /** Texto libre que todavía debe convertirse en brief completo (extractor IA). */
+    requiereExtraccion: boolean("requiere_extraccion").notNull().default(false),
+    /** Canal por el que llegó, para notificar el resultado (p. ej. chat de Telegram). */
+    origen: jsonb("origen").$type<OrigenAporte>(),
     resumenSanitizado: text("resumen_sanitizado"),
     categoria: text("categoria"),
     sensibilidad: sensibilidad("sensibilidad"),
