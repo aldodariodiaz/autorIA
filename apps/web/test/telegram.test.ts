@@ -46,6 +46,12 @@ describe("config de Telegram", () => {
     expect(config(base).TELEGRAM_ALLOWED_USER_IDS).toEqual([]);
     expect(config({ ...base, TELEGRAM_ALLOWED_USER_IDS: "123, 456" }).TELEGRAM_ALLOWED_USER_IDS).toEqual([123, 456]);
   });
+  it("trata variables vacías (VAR=) como no configuradas", () => {
+    const c = config({ ...base, TELEGRAM_BOT_TOKEN: "", TELEGRAM_WEBHOOK_SECRET: "", TELEGRAM_ALLOWED_USER_IDS: "" });
+    expect(c.TELEGRAM_BOT_TOKEN).toBeUndefined();
+    expect(c.TELEGRAM_WEBHOOK_SECRET).toBeUndefined();
+  });
+
   it("rechaza IDs inválidos y secretos cortos", () => {
     expect(() => config({ ...base, TELEGRAM_ALLOWED_USER_IDS: "abc" })).toThrow();
     expect(() => config({ ...base, TELEGRAM_WEBHOOK_SECRET: "corto" })).toThrow(/TELEGRAM_WEBHOOK_SECRET/);

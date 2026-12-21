@@ -1,15 +1,15 @@
 import { z } from "zod";
 
+/** Variable vacía (VAR=) equivale a no definida. */
+const opcional = <T extends z.ZodType>(t: T) => z.preprocess((v) => (v === "" ? undefined : v), t.optional());
+
 const EnvSchema = z.object({
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "debe ser una URL postgres://"),
   AUTORIA_API_TOKEN: z.string().min(32, "debe tener al menos 32 caracteres"),
   AUTORIA_TENANT_SLUG: z.string().min(1).default("personal"),
   // Telegram es opcional: sin estas variables, /api/telegram responde 404.
-  TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[\w-]{30,}$/, "formato de token de bot inválido").optional(),
-  TELEGRAM_WEBHOOK_SECRET: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{32,256}$/, "32 a 256 caracteres A-Z a-z 0-9 _ -")
-    .optional(),
+  TELEGRAM_BOT_TOKEN: opcional(z.string().regex(/^\d+:[\w-]{30,}$/, "formato de token de bot inválido")),
+  TELEGRAM_WEBHOOK_SECRET: opcional(z.string().regex(/^[A-Za-z0-9_-]{32,256}$/, "32 a 256 caracteres A-Z a-z 0-9 _ -")),
   TELEGRAM_ALLOWED_USER_IDS: z
     .string()
     .default("")
