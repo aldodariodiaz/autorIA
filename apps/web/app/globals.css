@@ -144,3 +144,43 @@ main.ancho { max-width: 1040px; }
   .ficha-pie { flex-direction: column; gap: 0.1rem; font-size: 0.72rem; }
   .solapas a { padding: 0.55rem 0.6rem; font-size: 0.9rem; }
 }
+
+/* Calendario: agenda agrupada por día */
+.agenda { display: flex; flex-direction: column; gap: 1.25rem; }
+.dia { display: grid; grid-template-columns: 10.5rem 1fr; gap: 1rem; align-items: start; }
+.dia-fecha { display: flex; align-items: center; gap: 0.6rem; position: sticky; top: 0.75rem; }
+.dia-numero {
+  display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem;
+  border-radius: 8px; background: #fff; border: 1px solid var(--niebla); font-size: 1.25rem; font-weight: 700; color: var(--pino);
+}
+.dia.hoy .dia-numero { background: var(--pino); color: var(--marfil); border-color: var(--pino); }
+.dia-texto { display: flex; flex-direction: column; line-height: 1.2; }
+.dia-texto strong { text-transform: capitalize; font-size: 0.95rem; }
+.dia-texto span { font-size: 0.8rem; color: var(--gris); }
+.dia-items { display: flex; flex-direction: column; gap: 0.5rem; }
+.agenda-item {
+  display: grid; grid-template-columns: 3.4rem 1fr auto; gap: 0.75rem; align-items: start; margin: 0;
+  border-left: 5px solid var(--gris); border-radius: 8px; padding: 0.75rem 1rem;
+}
+.agenda-item.linkedin { border-left-color: var(--linkedin); }
+.agenda-item.instagram { border-left-color: var(--instagram); }
+.agenda-item.vencida { background: #fff8eb; }
+.agenda-hora { font-size: 1.05rem; font-weight: 700; color: var(--pino); font-variant-numeric: tabular-nums; }
+.agenda-cuerpo { min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.agenda-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.agenda-item.linkedin .ficha-canal { color: var(--linkedin); }
+.agenda-item.instagram .ficha-canal { color: var(--instagram); }
+.agenda-categoria { font-size: 0.78rem; color: var(--gris); }
+.agenda-titulo { font-weight: 600; line-height: 1.35; text-decoration: none; }
+.agenda-titulo:hover { text-decoration: underline; }
+.agenda-ver { font-size: 0.85rem; white-space: nowrap; color: var(--pino); }
+.chip.VENCIDA { background: #ffe3b8; color: #6b3a00; }
+.agenda .nota { margin: 0.2rem 0 0; }
+
+@media (max-width: 560px) {
+  .dia { grid-template-columns: 1fr; gap: 0.5rem; }
+  .dia-fecha { position: static; }
+  .agenda-item { grid-template-columns: 2.9rem 1fr; padding: 0.65rem 0.75rem; gap: 0.5rem; }
+  .agenda-ver { grid-column: 2; }
+  .agenda-hora { font-size: 0.95rem; }
+}

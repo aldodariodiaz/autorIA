@@ -47,3 +47,17 @@ export const ETIQUETA_APORTE: Record<KnowledgeItem["estado"], string> = {
   QUARANTINED: "En cuarentena",
   FAILED: "Falló",
 };
+
+/** Clave de día (AAAA-MM-DD) en la zona dada, para agrupar la agenda. */
+export const diaEn = (d: Date, zona: string) =>
+  new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zona }).format(d);
+
+/** Hora "09:00" en la zona dada. */
+export const horaEn = (d: Date, zona: string) =>
+  new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zona }).format(d);
+
+/** Partes para el encabezado de un día: número, día de semana y mes. */
+export const partesDia = (d: Date, zona: string) => {
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-AR", { ...o, timeZone: zona }).format(d);
+  return { numero: f({ day: "numeric" }), semana: f({ weekday: "long" }), mes: f({ month: "long" }) };
+};
