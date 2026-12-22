@@ -1,4 +1,4 @@
-import { BorradorSchema, hashCanonico, type Borrador, type Categoria } from "@autoria/contracts";
+import { BorradorEditableSchema, hashCanonico, type Borrador, type Categoria } from "@autoria/contracts";
 import {
   approvals,
   contents,
@@ -192,7 +192,7 @@ export async function editarContenido(
     ia?: { modelo: string; promptVersion: string };
   },
 ): Promise<ContentVersion> {
-  const parsed = BorradorSchema.safeParse(entrada.borrador);
+  const parsed = BorradorEditableSchema.safeParse(entrada.borrador);
   if (!parsed.success) throw new ErrorDominio("INVALIDO", "El borrador no cumple el esquema");
   const borrador = parsed.data;
 

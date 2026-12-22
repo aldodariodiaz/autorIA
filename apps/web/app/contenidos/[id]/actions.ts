@@ -1,7 +1,7 @@
 "use server";
 
 import { crearDisenadorClaude } from "@autoria/ai";
-import { BorradorSchema, TIPOS_IMAGEN, type Imagen } from "@autoria/contracts";
+import { BorradorEditableSchema, TIPOS_IMAGEN, type Imagen } from "@autoria/contracts";
 import {
   aprobarVersion,
   cambiarCategoria,
@@ -135,7 +135,7 @@ export async function editar(form: FormData): Promise<void> {
     titulo: texto(form, `placa_titulo_${i}`) || p.titulo,
     texto: texto(form, `placa_texto_${i}`),
   }));
-  const parsed = BorradorSchema.safeParse({
+  const parsed = BorradorEditableSchema.safeParse({
     ...base.borrador,
     cuerpo: texto(form, "cuerpo").replace(/\r\n/g, "\n").trim(),
     hashtags: texto(form, "hashtags")
@@ -146,7 +146,7 @@ export async function editar(form: FormData): Promise<void> {
     imagen: imagenDesdeForm(form) ?? base.borrador.imagen,
     alt_text: form.has("alt_text") ? texto(form, "alt_text").trim() : base.borrador.alt_text,
   });
-  if (!parsed.success) volver(contentId, { error: "El borrador editado no es válido (¿falta la imagen?)." });
+  if (!parsed.success) volver(contentId, { error: "El borrador editado no es válido: revisá los campos de la imagen." });
   const borrador = parsed.data;
   await ejecutar(
     contentId,

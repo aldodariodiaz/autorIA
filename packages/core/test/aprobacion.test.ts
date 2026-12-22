@@ -95,6 +95,15 @@ describe("aprobación ligada a versión y hash", () => {
     expect(await codigo(aprobarVersion(db, tenantId, { versionId: v1.id, hash: v1.hash, actor: "yo" }))).toBe("CONFLICTO");
   });
 
+  it("editar sin imagen se acepta (contenidos previos); si el formato la necesita, lo bloquea la revisión", async () => {
+    const v1 = (await detalle()).versiones[0]!;
+    const { imagen: _sin, ...sinImagen } = base;
+    const v2 = await editarContenido(db, tenantId, { contentId, baseVersionId: v1.id, borrador: sinImagen, actor: "yo" });
+    expect(v2.numero).toBe(2);
+    expect(v2.revision.bloqueantes.join(" ")).toMatch(/imagen/);
+    expect((await detalle()).content.estado).toBe("CHANGES_REQUESTED");
+  });
+
   it("rechaza aprobar con un hash distinto al revisado", async () => {
     const v1 = (await detalle()).versiones[0]!;
     expect(await codigo(aprobarVersion(db, tenantId, { versionId: v1.id, hash: "otro", actor: "yo" }))).toBe("HASH_DISTINTO");

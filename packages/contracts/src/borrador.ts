@@ -49,5 +49,11 @@ export const BorradorSchema = z.object({
 /** Versiones anteriores a la imagen representativa no la tienen: es opcional al leer. */
 export type Borrador = Omit<z.infer<typeof BorradorSchema>, "imagen"> & { imagen?: Imagen };
 
+/**
+ * Edición manual: la imagen es opcional (contenidos previos a la imagen, carruseles). Si el formato
+ * la necesita, lo exige la revisión automática antes de aprobar.
+ */
+export const BorradorEditableSchema = BorradorSchema.extend({ imagen: ImagenSchema.optional() });
+
 export const FORMATOS = ["TEXT", "TEXT_IMAGE", "CAROUSEL"] as const;
 export type Formato = (typeof FORMATOS)[number];
