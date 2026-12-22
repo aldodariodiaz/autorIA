@@ -25,9 +25,11 @@ const EnvSchema = z.object({
   // Publicación automática (opcional): app de LinkedIn y clave para cifrar tokens.
   LINKEDIN_CLIENT_ID: opcional(z.string().min(5)),
   LINKEDIN_CLIENT_SECRET: opcional(z.string().min(10)),
-  // App de Meta ("Instagram API with Instagram Login"): ID y secreto de la app de Instagram.
-  INSTAGRAM_APP_ID: opcional(z.string().regex(/^\d{5,}$/, "ID numérico de la app de Instagram")),
-  INSTAGRAM_APP_SECRET: opcional(z.string().min(10)),
+  // App de Meta (Instagram API con inicio de sesión unificado): ID y secreto de la app de Meta y la
+  // configuración de Facebook Login for Business.
+  META_APP_ID: opcional(z.string().regex(/^\d{5,}$/, "ID numérico de la app de Meta")),
+  META_APP_SECRET: opcional(z.string().min(10)),
+  META_INSTAGRAM_CONFIG_ID: opcional(z.string().regex(/^\d{5,}$/, "ID numérico de la configuración")),
   AUTORIA_CLAVE_CIFRADO: opcional(
     z.string().refine((s) => Buffer.from(s, "base64").length === 32, "32 bytes en base64 (openssl rand -base64 32)"),
   ),

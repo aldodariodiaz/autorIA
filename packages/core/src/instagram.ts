@@ -2,31 +2,31 @@ import type { Borrador } from "@autoria/contracts";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { ErrorPublicacion } from "./linkedin.ts";
 
-// Cliente mínimo de la "Instagram API with Instagram Login" (cuenta profesional, sin Página de Facebook):
-// OAuth, token de larga duración renovable y publicación de imagen o carrusel por contenedores.
+// Cliente mínimo de la "Instagram API with unified login" (Facebook Login for Business con una
+// configuración): la persona elige la cuenta profesional de Instagram y la app recibe un token de
+// usuario del sistema de la empresa (no vence). No requiere Página de Facebook.
 // Instagram descarga las imágenes desde URLs públicas: AutorIA las sirve firmadas y con vencimiento.
 
-export const SCOPES_INSTAGRAM = ["instagram_business_basic", "instagram_business_content_publish"];
 export const VERSION_GRAPH_INSTAGRAM = "v27.0";
-const GRAPH = "https://graph.instagram.com";
+const GRAPH = "https://graph.facebook.com";
 
-export type ConfigInstagram = { appId: string; appSecret: string; redirectUri: string };
+/** appId/appSecret: los de la app de Meta. configId: la configuración de inicio de sesión unificado. */
+export type ConfigInstagram = { appId: string; appSecret: string; configId: string; redirectUri: string };
 
 export function urlAutorizacionInstagram(c: ConfigInstagram, state: string): string {
   const q = new URLSearchParams({
     client_id: c.appId,
+    config_id: c.configId,
     redirect_uri: c.redirectUri,
     response_type: "code",
-    scope: SCOPES_INSTAGRAM.join(","),
+    override_default_response_type: "true",
     state,
   });
-  return `https://www.instagram.com/oauth/authorize?${q}`;
+  return `https://www.facebook.com/${VERSION_GRAPH_INSTAGRAM}/dialog/oauth?${q}`;
 }
 
 type Json = Record<string, unknown>;
 const leerJson = async (r: Response): Promise<Json> => ((await r.json().catch(() => ({}))) as Json) ?? {};
-/** Algunas respuestas vienen envueltas en { data: [ ... ] }. */
-const desenvolver = (j: Json): Json => (Array.isArray(j.data) && j.data[0] && typeof j.data[0] === "object" ? (j.data[0] as Json) : j);
 const errorGraph = (j: Json) => {
   const e = j.error as { message?: string; error_user_msg?: string } | undefined;
   return e?.error_user_msg ?? e?.message ?? (typeof j.error_message === "string" ? j.error_message : "");
@@ -34,57 +34,39 @@ const errorGraph = (j: Json) => {
 
 export type TokenInstagram = { accessToken: string; expiraEn: Date; scopes: string };
 
-/** Cambia el código por un token corto y éste por uno de larga duración (~60 días). */
+/** "Nunca vence": la base exige fecha, así que se guarda una lejana. */
+const SIN_VENCIMIENTO_MS = 10 * 365 * 86_400_000;
+
+/** Cambia el código por el token de usuario del sistema de la empresa (por defecto no vence). */
 export async function intercambiarCodigoInstagram(
   c: ConfigInstagram,
   code: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<TokenInstagram> {
-  const r = await fetchImpl("https://api.instagram.com/oauth/access_token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: c.appId,
-      client_secret: c.appSecret,
-      grant_type: "authorization_code",
-      redirect_uri: c.redirectUri,
-      code: code.replace(/#_$/, ""),
-    }),
-  });
-  const j = desenvolver(await leerJson(r));
-  if (!r.ok || typeof j.access_token !== "string") throw new Error(`Instagram rechazó el código: ${errorGraph(j) || r.status}`);
-  const permisos = Array.isArray(j.permissions) ? j.permissions.join(",") : String(j.permissions ?? "");
-
-  const q = new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: c.appSecret, access_token: j.access_token });
-  const l = await fetchImpl(`${GRAPH}/access_token?${q}`);
-  const lj = await leerJson(l);
-  if (!l.ok || typeof lj.access_token !== "string") throw new Error(`No pude obtener el token de larga duración: ${errorGraph(lj) || l.status}`);
-  return { accessToken: lj.access_token, expiraEn: new Date(Date.now() + Number(lj.expires_in ?? 0) * 1000), scopes: permisos };
-}
-
-/** Renueva un token de larga duración (debe tener más de 24 h y estar vigente). Otros 60 días. */
-export async function renovarTokenInstagram(
-  accessToken: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<{ accessToken: string; expiraEn: Date }> {
-  const q = new URLSearchParams({ grant_type: "ig_refresh_token", access_token: accessToken });
-  const r = await fetchImpl(`${GRAPH}/refresh_access_token?${q}`);
+  const q = new URLSearchParams({ client_id: c.appId, client_secret: c.appSecret, redirect_uri: c.redirectUri, code: code.replace(/#_$/, "") });
+  const r = await fetchImpl(`${GRAPH}/${VERSION_GRAPH_INSTAGRAM}/oauth/access_token?${q}`);
   const j = await leerJson(r);
-  if (!r.ok || typeof j.access_token !== "string") throw new Error(`Instagram no renovó el token: ${errorGraph(j) || r.status}`);
-  return { accessToken: j.access_token, expiraEn: new Date(Date.now() + Number(j.expires_in ?? 0) * 1000) };
+  if (!r.ok || typeof j.access_token !== "string") throw new Error(`Meta rechazó el código: ${errorGraph(j) || r.status}`);
+  const segundos = Number(j.expires_in ?? 0);
+  return {
+    accessToken: j.access_token,
+    expiraEn: new Date(Date.now() + (segundos > 0 ? segundos * 1000 : SIN_VENCIMIENTO_MS)),
+    scopes: `config:${c.configId}`,
+  };
 }
 
-/** Cuenta profesional del token: autor = user_id (IG ID), nombre = @usuario. */
+/** Cuenta profesional asignada al token: autor = IG ID, nombre = @usuario. */
 export async function usuarioInstagram(
   accessToken: string,
   fetchImpl: typeof fetch = fetch,
   version = VERSION_GRAPH_INSTAGRAM,
 ): Promise<{ autor: string; nombre: string }> {
-  const q = new URLSearchParams({ fields: "user_id,username", access_token: accessToken });
-  const r = await fetchImpl(`${GRAPH}/${version}/me?${q}`);
-  const j = desenvolver(await leerJson(r));
-  if (!r.ok || !j.user_id) throw new Error(`No pude leer la cuenta de Instagram: ${errorGraph(j) || r.status}`);
-  return { autor: String(j.user_id), nombre: j.username ? `@${String(j.username)}` : "Instagram" };
+  const q = new URLSearchParams({ fields: "id,username", access_token: accessToken });
+  const r = await fetchImpl(`${GRAPH}/${version}/me/assigned_instagram_accounts?${q}`);
+  const j = await leerJson(r);
+  const cuenta = Array.isArray(j.data) ? (j.data[0] as Json | undefined) : undefined;
+  if (!r.ok || !cuenta?.id) throw new Error(`No encontré una cuenta de Instagram autorizada: ${errorGraph(j) || r.status}`);
+  return { autor: String(cuenta.id), nombre: cuenta.username ? `@${String(cuenta.username)}` : "Instagram" };
 }
 
 /** Caption: cuerpo + hashtags, dentro del límite de 2200 caracteres. */

@@ -19,7 +19,7 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
   const listo = { linkedin: configLinkedIn() !== null, instagram: configInstagram() !== null };
   const faltan = {
     linkedin: "LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, AUTORIA_CLAVE_CIFRADO",
-    instagram: "INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET, AUTORIA_CLAVE_CIFRADO",
+    instagram: "META_APP_ID, META_APP_SECRET, META_INSTAGRAM_CONFIG_ID, AUTORIA_CLAVE_CIFRADO",
   };
 
   return (
@@ -49,7 +49,7 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
                 <>
                   <p className="meta">
                     Conectado como {c.nombre} ·{" "}
-                    {vencida ? <span className="estado REJECTED">conexión vencida</span> : p.canal === "instagram" ? "se renueva sola" : `vence el ${fechaEn(c.expiraEn, p.zonaHoraria)}`} ·{" "}
+                    {vencida ? <span className="estado REJECTED">conexión vencida</span> : p.canal === "instagram" ? "no vence" : `vence el ${fechaEn(c.expiraEn, p.zonaHoraria)}`} ·{" "}
                     {c.publicacionAutomatica ? <span className="estado APPROVED">publica sola</span> : "publicación manual"}
                   </p>
                   <div className="acciones">

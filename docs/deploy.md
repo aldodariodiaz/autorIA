@@ -69,8 +69,8 @@ cd ~/autoria-stack && git pull && docker compose -f docker-compose.prod.yml up -
 
 ## Instagram (publicación automática)
 
-1. Cuenta de Instagram **profesional** (empresa o creador) y pública.
-2. Meta for Developers: app tipo **Empresa** con el caso de uso "Administrar mensajes y contenido en Instagram" → "Configuración de la API con inicio de sesión de Instagram". Configurar el inicio de sesión empresarial con la URL de redirección `https://autoria.didatic.dev/api/oauth/instagram/callback` y agregar la cuenta de Instagram como evaluadora (Roles de la app).
-3. Variables en `.env`: `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` (los de **Instagram**, no los de la app de Meta).
+1. Cuenta de Instagram **profesional** y pública (didatic.ok).
+2. Meta for Developers: app de la cartera comercial Didatic con el caso de uso "Administrar mensajes y contenido en Instagram". En **API setup with Unified login**: crear una configuración (token de usuario del sistema, cuenta de Instagram como activo, permisos `instagram_basic` e `instagram_content_publish`) y registrar la URL de redirección `https://autoria.didatic.dev/api/oauth/instagram/callback`.
+3. Variables en `.env`: `META_APP_ID` y `META_APP_SECRET` (Configuración → Básica) y `META_INSTAGRAM_CONFIG_ID` (ID de la configuración).
 4. Cloudflare Access: agregar `autoria.didatic.dev/api/publico` a la app de bypass `AutorIA API`. Ahí solo se sirven imágenes con firma HMAC y vencimiento de 2 h.
-5. Recrear web y worker, y en `/conexiones` → **Conectar Instagram**. El token se renueva solo cuando faltan menos de 50 días.
+5. Recrear web y worker, y en `/conexiones` → **Conectar Instagram** (inicia sesión con Facebook y se elige la cuenta). El token no vence.

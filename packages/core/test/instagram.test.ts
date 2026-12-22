@@ -6,6 +6,7 @@ import {
   publicarEnInstagram,
   urlAutorizacionInstagram,
   urlMediaPublica,
+  usuarioInstagram,
   verificarFirmaMedia,
 } from "../src/instagram.ts";
 import { ErrorPublicacion } from "../src/linkedin.ts";
@@ -14,30 +15,39 @@ const CLAVE = Buffer.alloc(32, 7).toString("base64");
 const T = "11111111-1111-1111-1111-111111111111";
 const V = "22222222-2222-2222-2222-222222222222";
 
-describe("Instagram: OAuth", () => {
-  const cfg = { appId: "123456", appSecret: "secreto-largo", redirectUri: "https://x/api/oauth/instagram/callback" };
+describe("Instagram: OAuth (inicio de sesión unificado)", () => {
+  const cfg = { appId: "123456", appSecret: "secreto-largo", configId: "987654", redirectUri: "https://x/api/oauth/instagram/callback" };
 
-  it("pide los scopes de publicación", () => {
+  it("usa el diálogo de Facebook con la configuración, sin scope", () => {
     const u = new URL(urlAutorizacionInstagram(cfg, "st"));
-    expect(u.origin + u.pathname).toBe("https://www.instagram.com/oauth/authorize");
-    expect(u.searchParams.get("scope")).toBe("instagram_business_basic,instagram_business_content_publish");
+    expect(u.origin + u.pathname).toBe("https://www.facebook.com/v27.0/dialog/oauth");
+    expect(u.searchParams.get("config_id")).toBe("987654");
+    expect(u.searchParams.get("response_type")).toBe("code");
+    expect(u.searchParams.has("scope")).toBe(false);
     expect(u.searchParams.get("state")).toBe("st");
   });
 
-  it("cambia el código (sin #_) por token largo, con respuesta envuelta en data", async () => {
-    const llamadas: string[] = [];
-    const t = await intercambiarCodigoInstagram(cfg, "abc#_", (async (u: string | URL | Request, init?: RequestInit) => {
-      llamadas.push(String(u));
-      if (String(u).includes("api.instagram.com")) {
-        expect(new URLSearchParams(String(init!.body)).get("code")).toBe("abc");
-        return Response.json({ data: [{ access_token: "corto", user_id: "9", permissions: "instagram_business_basic" }] });
-      }
-      expect(new URL(String(u)).searchParams.get("access_token")).toBe("corto");
-      return Response.json({ access_token: "largo", token_type: "bearer", expires_in: 5184000 });
+  it("cambia el código por un token que no vence", async () => {
+    let llamada = "";
+    const t = await intercambiarCodigoInstagram(cfg, "abc#_", (async (u: string | URL | Request) => {
+      llamada = String(u);
+      return Response.json({ access_token: "suat", token_type: "bearer" });
     }) as typeof fetch);
-    expect(t.accessToken).toBe("largo");
-    expect(t.expiraEn.getTime()).toBeGreaterThan(Date.now() + 59 * 86_400_000);
-    expect(llamadas[1]).toContain("grant_type=ig_exchange_token");
+    const q = new URL(llamada).searchParams;
+    expect(new URL(llamada).pathname).toBe("/v27.0/oauth/access_token");
+    expect(q.get("code")).toBe("abc");
+    expect(q.get("client_id")).toBe("123456");
+    expect(t.accessToken).toBe("suat");
+    expect(t.expiraEn.getTime()).toBeGreaterThan(Date.now() + 5 * 365 * 86_400_000);
+  });
+
+  it("lee la cuenta profesional asignada", async () => {
+    const u = await usuarioInstagram("suat", (async (url: string | URL | Request) => {
+      expect(new URL(String(url)).pathname).toBe("/v27.0/me/assigned_instagram_accounts");
+      return Response.json({ data: [{ id: "178", username: "didatic.ok" }] });
+    }) as typeof fetch);
+    expect(u).toEqual({ autor: "178", nombre: "@didatic.ok" });
+    await expect(usuarioInstagram("suat", (async () => Response.json({ data: [] })) as typeof fetch)).rejects.toThrow(/cuenta de Instagram/);
   });
 });
 

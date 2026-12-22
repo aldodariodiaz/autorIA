@@ -1,9 +1,7 @@
 import { crearExtractorClaude, crearRedactorClaude } from "@autoria/ai";
 import {
-  actualizarToken,
   comprobarImagenPublica,
   crearClienteTelegram,
-  cuentasARenovar,
   ErrorPublicacion,
   mensajeResultado,
   procesarAporte,
@@ -11,8 +9,6 @@ import {
   leyendaInstagram,
   publicarEnInstagram,
   publicarEnLinkedIn,
-  renovarTokenInstagram,
-  tokenDe,
   tomarCuentasPorVencer,
   urlMediaPublica,
   type Publicador,
@@ -94,20 +90,6 @@ const publicarInstagram: Publicador = async (e) => {
   );
 };
 
-/** Renueva los tokens de Instagram que vencen en menos de 50 días (ya tienen más de 24 h). */
-async function renovarTokens(): Promise<void> {
-  const clave = env.AUTORIA_CLAVE_CIFRADO;
-  if (!clave) return;
-  for (const c of await cuentasARenovar(db, "instagram", new Date(Date.now() + 50 * 86_400_000))) {
-    try {
-      await actualizarToken(db, c, await renovarTokenInstagram(tokenDe(c, clave)), clave);
-      log("token_renovado", { cuentaId: c.id, canal: c.canal });
-    } catch (x) {
-      log("error_renovacion_token", { cuentaId: c.id, error: x instanceof Error ? x.message : String(x) });
-    }
-  }
-}
-
 /** Publica (o avisa) lo que llegó a su hora y avisa tokens por vencer. */
 async function publicar(): Promise<void> {
   await procesarPublicaciones({
@@ -137,7 +119,6 @@ async function publicar(): Promise<void> {
   });
   if (Date.now() - ultimoChequeoCuentas > 3_600_000) {
     ultimoChequeoCuentas = Date.now();
-    await renovarTokens();
     if (!telegram || !chatRecordatorios) return;
     for (const c of await tomarCuentasPorVencer(db)) {
       await notificar(
