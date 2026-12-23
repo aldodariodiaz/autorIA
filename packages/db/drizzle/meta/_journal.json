@@ -57,6 +57,13 @@
       "when": 1798040251049,
       "tag": "0007_consumo_ia",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798051272061,
+      "tag": "0008_telegram_multitenant",
+      "breakpoints": true
     }
   ]
 }

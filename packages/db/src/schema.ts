@@ -1,6 +1,7 @@
 import { CANALES, FORMATOS, FUENTES, type Borrador, type Brief, type Categoria } from "@autoria/contracts";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   foreignKey,
   index,
@@ -385,3 +386,33 @@ export const aiUsage = pgTable(
 );
 
 export type AiUsage = typeof aiUsage.$inferSelect;
+
+/** Chats de Telegram vinculados a un tenant (ADR 0006: un solo bot para todos). Un chat, un tenant. */
+export const telegramChats = pgTable(
+  "telegram_chats",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    chatId: bigint("chat_id", { mode: "number" }).notNull(),
+    nombre: text("nombre").notNull().default(""),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("telegram_chats_chat_uq").on(t.chatId), index("telegram_chats_tenant_idx").on(t.tenantId)],
+);
+
+/** Códigos de vinculación de un solo uso (se guarda solo su hash). */
+export const telegramCodigos = pgTable("telegram_codigos", {
+  hash: text("hash").primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  expiraEn: timestamp("expira_en", { withTimezone: true }).notNull(),
+  usadoEn: timestamp("usado_en", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type TelegramChat = typeof telegramChats.$inferSelect;
