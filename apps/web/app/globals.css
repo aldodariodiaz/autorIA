@@ -196,3 +196,4 @@ main.ancho { max-width: 1040px; }
 .tabla-uso th:first-child, .tabla-uso td:first-child { text-align: left; }
 .tabla-uso th { font-size: 0.78rem; color: var(--gris); font-weight: 600; }
 @media (max-width: 560px) { .tabla-uso { font-size: 0.78rem; } .tabla-uso th, .tabla-uso td { padding: 0.45rem 0.4rem; } }
+.fecha-dia { display: block; margin-top: 0.3rem; font-size: 0.85rem; font-weight: 600; color: var(--pino); }

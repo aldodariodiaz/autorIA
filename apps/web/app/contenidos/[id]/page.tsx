@@ -3,9 +3,10 @@ import { ACTIVAS, aLocal, cuentaDelPerfil, obtenerContenido, puedePublicarSola, 
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { ETIQUETA_ESTADO, ETIQUETA_PUBLICACION, fecha, fechaEn, nombreCanal } from "@/lib/formato";
+import { diaEn, ETIQUETA_ESTADO, ETIQUETA_PUBLICACION, fecha, fechaEn, nombreCanal } from "@/lib/formato";
 import { sesion } from "@/lib/sesion";
 import { carrilesATexto, columnasATexto } from "@/lib/imagen";
+import { CampoFecha } from "./campo-fecha";
 import { aprobar, categoria, desprogramar, editar, proponerImagen, publicada, rechazar, reintentar } from "./actions";
 
 /** Campos ocultos que atan la decisión a la versión exacta que se está viendo. */
@@ -75,15 +76,11 @@ export default async function Contenido({
   const ultimaCategoria = programable ? await ultimaCategoriaPublicada(db(), tenantId, d.perfil.id) : null;
   const repiteCategoria = Boolean(d.aporte.categoria && ultimaCategoria === d.aporte.categoria && !activa);
   const campoFecha = (
-    <label className="fecha">
-      Publicar el ({zona.split("/").pop()?.replace(/_/g, " ")})
-      <input
-        type="datetime-local"
-        name="programada"
-        required
-        defaultValue={aLocal(activa?.programadaPara ?? hueco ?? new Date(Date.now() + 3_600_000), zona)}
-      />
-    </label>
+    <CampoFecha
+      etiqueta={`Publicar el (${zona.split("/").pop()?.replace(/_/g, " ")})`}
+      valorInicial={aLocal(activa?.programadaPara ?? hueco ?? new Date(Date.now() + 3_600_000), zona)}
+      hoy={diaEn(new Date(), zona)}
+    />
   );
 
   return (
