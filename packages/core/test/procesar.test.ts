@@ -1,6 +1,7 @@
 import { ErrorRedaccion, type EntradaRedaccion, type Redactor } from "@autoria/ai";
 import { hashCanonico, validarBrief, type Borrador } from "@autoria/contracts";
 import {
+  aiUsage,
   contents,
   contentVersions,
   crearDb,
@@ -62,6 +63,38 @@ async function aporte(extra: Record<string, unknown> = {}) {
 beforeEach(async () => {
   await db.execute(sql`TRUNCATE tenants, users CASCADE`);
   ({ tenantId } = await sembrar(db, "owner@example.com"));
+});
+
+/** Redactor falso que informa consumo como la API real: siempre, y antes de fallar si toca fallar. */
+function redactorConUso(fallar = false): Redactor {
+  return {
+    async redactar(entrada, ctx) {
+      ctx?.alUsar?.({ operacion: "redactar", modelo: "falso", tokensEntrada: 1000, tokensSalida: 500, tokensCacheLectura: 800, tokensCacheEscritura: 0 });
+      if (fallar) throw new ErrorRedaccion("Respuesta truncada por max_tokens");
+      return { borrador: borrador(entrada), modelo: "falso", promptVersion: "test@1" };
+    },
+  };
+}
+
+describe("consumo de IA", () => {
+  it("guarda el consumo de cada llamada con tenant y aporte", async () => {
+    const item = await aporte();
+    await procesarAporte(db, redactorConUso(), item);
+    const usos = await db.select().from(aiUsage);
+    expect(usos).toHaveLength(2); // un borrador por canal
+    for (const u of usos) {
+      expect(u.tenantId).toBe(tenantId);
+      expect(u.knowledgeItemId).toBe(item.id);
+      expect([u.operacion, u.tokensEntrada, u.tokensSalida, u.tokensCacheLectura]).toEqual(["redactar", 1000, 500, 800]);
+    }
+  });
+
+  it("también guarda el consumo de una llamada que falla", async () => {
+    const item = await aporte({ canales: ["linkedin"] });
+    const r = await procesarAporte(db, redactorConUso(true), item);
+    expect(r.estado).toBe("RECEIVED");
+    expect(await db.select().from(aiUsage)).toHaveLength(1);
+  });
 });
 
 describe("procesarAporte", () => {

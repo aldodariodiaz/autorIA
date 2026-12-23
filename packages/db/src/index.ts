@@ -3,3 +3,4 @@ export * from "./knowledge.ts";
 export * from "./schema.ts";
 export * from "./seed.ts";
 export * from "./miembros.ts";
+export * from "./consumo.ts";

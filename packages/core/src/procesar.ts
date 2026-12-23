@@ -1,10 +1,11 @@
-import { ErrorRedaccion, type Extractor, type Redactor } from "@autoria/ai";
+import { ErrorRedaccion, type ContextoIA, type Extractor, type Redactor, type UsoIA } from "@autoria/ai";
 import { hashCanonico, type Formato } from "@autoria/contracts";
 import {
   contents,
   contentVersions,
   editorialProfiles,
   knowledgeItems,
+  registrarConsumoIa,
   type Db,
   type KnowledgeItem,
 } from "@autoria/db";
@@ -65,6 +66,7 @@ async function generarCanal(
   redactor: Redactor,
   item: KnowledgeItem,
   canal: "linkedin" | "instagram",
+  ctx: ContextoIA,
 ): Promise<ResultadoCanal> {
   const [perfil] = await db
     .select()
@@ -94,11 +96,11 @@ async function generarCanal(
 
   const formato = FORMATO_POR_CANAL[canal];
   const entrada = { brief: item.brief, perfil, formato };
-  let resultado = await redactor.redactar(entrada);
+  let resultado = await redactor.redactar(entrada, ctx);
   let revision = revisarBorrador(resultado.borrador, { brief: item.brief, canal, formato });
   if (revision.bloqueantes.length) {
     // Un único reintento guiado por la revisión; si persiste, queda para corrección humana.
-    resultado = await redactor.redactar({ ...entrada, correcciones: revision.bloqueantes });
+    resultado = await redactor.redactar({ ...entrada, correcciones: revision.bloqueantes }, ctx);
     revision = revisarBorrador(resultado.borrador, { brief: item.brief, canal, formato });
   }
   const estado = revision.bloqueantes.length ? "CHANGES_REQUESTED" : "PENDING_APPROVAL";
@@ -133,10 +135,15 @@ export async function procesarAporte(
 ): Promise<ResultadoProceso> {
   const canales: ResultadoCanal[] = [];
   let item = itemOriginal;
+  // Consumo de IA del aporte: se guarda al terminar, salga bien o mal (también cuesta lo que falla).
+  const usos: UsoIA[] = [];
+  const ctx: ContextoIA = { alUsar: (u) => usos.push(u) };
+  const guardarConsumo = () => registrarConsumoIa(db, item.tenantId, usos, { knowledgeItemId: item.id });
   try {
-    if (item.requiereExtraccion) item = await extraerBrief(db, item, opciones.extractor);
-    for (const canal of item.brief.canales) canales.push(await generarCanal(db, redactor, item, canal));
+    if (item.requiereExtraccion) item = await extraerBrief(db, item, opciones.extractor, ctx);
+    for (const canal of item.brief.canales) canales.push(await generarCanal(db, redactor, item, canal, ctx));
   } catch (e) {
+    await guardarConsumo();
     const mensaje = e instanceof Error ? e.message : String(e);
     const recuperable = !(e instanceof ErrorRedaccion) || e.recuperable;
     const estado = recuperable && item.intentos < MAX_INTENTOS ? "RECEIVED" : "FAILED";
@@ -151,6 +158,7 @@ export async function procesarAporte(
       .where(and(eq(knowledgeItems.tenantId, item.tenantId), eq(knowledgeItems.id, item.id)));
     return { itemId: item.id, titulo: item.titulo, estado, error: mensaje, canales };
   }
+  await guardarConsumo();
   await db
     .update(knowledgeItems)
     .set({ estado: "READY", ultimoError: null })
@@ -162,9 +170,14 @@ export async function procesarAporte(
  * Convierte texto libre en brief completo (extractor IA). El hash original se conserva
  * como clave de idempotencia; los canales pedidos en el aporte se respetan.
  */
-async function extraerBrief(db: Db, item: KnowledgeItem, extractor: Extractor | undefined): Promise<KnowledgeItem> {
+async function extraerBrief(
+  db: Db,
+  item: KnowledgeItem,
+  extractor: Extractor | undefined,
+  ctx: ContextoIA,
+): Promise<KnowledgeItem> {
   if (!extractor) throw new ErrorRedaccion("El aporte requiere extracción y no hay extractor configurado", false);
-  const { brief } = await extractor.extraer(item.textoOriginal ?? item.brief.que_hice, item.fuente);
+  const { brief } = await extractor.extraer(item.textoOriginal ?? item.brief.que_hice, item.fuente, ctx);
   const completo = { ...brief, canales: item.brief.canales };
   const [actualizado] = await db
     .update(knowledgeItems)

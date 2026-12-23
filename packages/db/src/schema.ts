@@ -357,3 +357,31 @@ export type ContentVersion = typeof contentVersions.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type EditorialProfile = typeof editorialProfiles.$inferSelect;
 export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
+
+export const operacionIa = pgEnum("operacion_ia", ["redactar", "extraer", "disenar"]);
+
+/**
+ * Consumo de IA por llamada (ADR 0006): para medir el costo por tenant. Aporte y contenido van sin FK
+ * a propósito: el registro de consumo sobrevive aunque se borre lo que lo originó.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    knowledgeItemId: uuid("knowledge_item_id"),
+    contentId: uuid("content_id"),
+    operacion: operacionIa("operacion").notNull(),
+    modelo: text("modelo").notNull(),
+    tokensEntrada: integer("tokens_entrada").notNull(),
+    tokensSalida: integer("tokens_salida").notNull(),
+    tokensCacheLectura: integer("tokens_cache_lectura").notNull().default(0),
+    tokensCacheEscritura: integer("tokens_cache_escritura").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_usage_tenant_fecha_idx").on(t.tenantId, t.createdAt)],
+);
+
+export type AiUsage = typeof aiUsage.$inferSelect;

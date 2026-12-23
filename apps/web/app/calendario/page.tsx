@@ -35,6 +35,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         <nav className="nav">
           <Link href="/">Inicio</Link>
           <Link href="/conexiones">Conexiones</Link>
+          <Link href="/uso">Uso</Link>
         </nav>
       </header>
 

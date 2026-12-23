@@ -116,6 +116,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
         <nav className="nav">
           <Link href="/calendario">Calendario</Link>
           <Link href="/conexiones">Conexiones</Link>
+          <Link href="/uso">Uso</Link>
         </nav>
       </header>
 

@@ -1,6 +1,7 @@
 "use server";
 
-import { crearDisenadorClaude } from "@autoria/ai";
+import { crearDisenadorClaude, type UsoIA } from "@autoria/ai";
+import { registrarConsumoIa } from "@autoria/db";
 import { BorradorEditableSchema, TIPOS_IMAGEN, type Imagen } from "@autoria/contracts";
 import {
   aprobarVersion,
@@ -175,11 +176,17 @@ export async function proponerImagen(form: FormData): Promise<void> {
   const base = d?.versiones.find((v) => v.id === baseVersionId);
   if (!d || !base) volver(contentId, { error: "La versión base ya no existe; recargá la página." });
   let propuesta;
+  const usos: UsoIA[] = [];
   try {
-    propuesta = await crearDisenadorClaude().disenar({ titulo: d.aporte.titulo, cuerpo: base.borrador.cuerpo });
+    propuesta = await crearDisenadorClaude().disenar(
+      { titulo: d.aporte.titulo, cuerpo: base.borrador.cuerpo },
+      { alUsar: (u) => usos.push(u) },
+    );
   } catch (e) {
+    await registrarConsumoIa(db(), tenantId, usos, { contentId });
     volver(contentId, { error: `No pude proponer la imagen: ${e instanceof Error ? e.message.slice(0, 200) : "error"}` });
   }
+  await registrarConsumoIa(db(), tenantId, usos, { contentId });
   await ejecutar(
     contentId,
     () =>

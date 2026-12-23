@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { BorradorSchema } from "@autoria/contracts";
 import { mensajeRedactor, PROMPT_REDACTOR_VERSION, SYSTEM_REDACTOR } from "./prompts.ts";
-import { ErrorRedaccion, type EntradaRedaccion, type Redactor, type ResultadoRedaccion } from "./redactor.ts";
+import { ErrorRedaccion, usoDe, type ContextoIA, type EntradaRedaccion, type Redactor, type ResultadoRedaccion } from "./redactor.ts";
 
 export const MODELO_REDACTOR = "claude-opus-5-5";
 
@@ -11,7 +11,7 @@ export function crearRedactorClaude(opciones: { client?: Anthropic; modelo?: str
   const modelo = opciones.modelo ?? MODELO_REDACTOR;
 
   return {
-    async redactar(entrada: EntradaRedaccion): Promise<ResultadoRedaccion> {
+    async redactar(entrada: EntradaRedaccion, ctx?: ContextoIA): Promise<ResultadoRedaccion> {
       let respuesta;
       try {
         respuesta = await client.beta.messages.parse({
@@ -33,6 +33,7 @@ export function crearRedactorClaude(opciones: { client?: Anthropic; modelo?: str
         if (e instanceof Anthropic.APIError) throw new ErrorRedaccion(`Error de API ${e.status}: ${e.message}`);
         throw e;
       }
+      ctx?.alUsar?.(usoDe("redactar", respuesta));
 
       if (respuesta.stop_reason === "refusal") {
         throw new ErrorRedaccion(`El modelo rechazó la redacción (${respuesta.stop_details?.category ?? "sin categoría"})`);

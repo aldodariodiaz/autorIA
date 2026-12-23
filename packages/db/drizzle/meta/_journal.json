@@ -50,6 +50,13 @@
       "when": 1797886079166,
       "tag": "0006_publicacion_automatica",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798040251049,
+      "tag": "0007_consumo_ia",
+      "breakpoints": true
     }
   ]
 }

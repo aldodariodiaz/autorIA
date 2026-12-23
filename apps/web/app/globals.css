@@ -184,3 +184,15 @@ main.ancho { max-width: 1040px; }
   .agenda-ver { grid-column: 2; }
   .agenda-hora { font-size: 0.95rem; }
 }
+
+/* Uso */
+.tarjetas-uso { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 0.5rem 0 1.5rem; }
+.tarjeta-uso { background: #fff; border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.25rem; border-top: 6px solid var(--pino); }
+.tarjeta-uso span { font-size: 0.85rem; color: var(--gris); }
+.tarjeta-uso strong { font-size: 2rem; color: var(--pino); font-variant-numeric: tabular-nums; }
+.tarjeta-uso small { font-size: 0.8rem; color: var(--gris); }
+.tabla-uso { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; font-size: 0.9rem; }
+.tabla-uso th, .tabla-uso td { padding: 0.55rem 0.75rem; text-align: right; border-bottom: 1px solid var(--niebla); font-variant-numeric: tabular-nums; }
+.tabla-uso th:first-child, .tabla-uso td:first-child { text-align: left; }
+.tabla-uso th { font-size: 0.78rem; color: var(--gris); font-weight: 600; }
+@media (max-width: 560px) { .tabla-uso { font-size: 0.78rem; } .tabla-uso th, .tabla-uso td { padding: 0.45rem 0.4rem; } }

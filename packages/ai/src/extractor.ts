@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { BRIEF_VERSION, CATEGORIAS, validarBrief, type Brief } from "@autoria/contracts";
 import { z } from "zod";
 import { MODELO_REDACTOR } from "./claude.ts";
-import { ErrorRedaccion } from "./redactor.ts";
+import { ErrorRedaccion, usoDe, type ContextoIA } from "./redactor.ts";
 
 export const PROMPT_EXTRACTOR_VERSION = "extractor@2";
 
@@ -37,14 +37,14 @@ Reglas:
 - Español de Argentina, claro y conciso.`;
 
 export interface Extractor {
-  extraer(texto: string, fuente: Brief["fuente"]): Promise<{ brief: Brief; modelo: string; promptVersion: string }>;
+  extraer(texto: string, fuente: Brief["fuente"], ctx?: ContextoIA): Promise<{ brief: Brief; modelo: string; promptVersion: string }>;
 }
 
 export function crearExtractorClaude(opciones: { client?: Anthropic; modelo?: string } = {}): Extractor {
   const client = opciones.client ?? new Anthropic();
   const modelo = opciones.modelo ?? MODELO_REDACTOR;
   return {
-    async extraer(texto, fuente) {
+    async extraer(texto, fuente, ctx) {
       let r;
       try {
         r = await client.beta.messages.parse({
@@ -64,6 +64,7 @@ export function crearExtractorClaude(opciones: { client?: Anthropic; modelo?: st
         if (e instanceof Anthropic.APIError) throw new ErrorRedaccion(`Error de API ${e.status}: ${e.message}`);
         throw e;
       }
+      ctx?.alUsar?.(usoDe("extraer", r));
       if (r.stop_reason === "refusal") throw new ErrorRedaccion("El modelo rechazó la extracción");
       if (r.stop_reason === "max_tokens") throw new ErrorRedaccion("Extracción truncada por max_tokens");
       if (!r.parsed_output) throw new ErrorRedaccion("La extracción no cumple el esquema");

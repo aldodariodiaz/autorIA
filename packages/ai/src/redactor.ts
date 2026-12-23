@@ -25,9 +25,40 @@ export type ResultadoRedaccion = {
   promptVersion: string;
 };
 
+/** Tokens consumidos por una llamada a la IA (para medir costo por tenant). */
+export type UsoIA = {
+  operacion: "redactar" | "extraer" | "disenar";
+  modelo: string;
+  tokensEntrada: number;
+  tokensSalida: number;
+  tokensCacheLectura: number;
+  tokensCacheEscritura: number;
+};
+
+/** Contexto opcional de una llamada: alUsar recibe el consumo apenas llega la respuesta, aunque después falle. */
+export type ContextoIA = { alUsar?: (uso: UsoIA) => void };
+
+type UsageApi = {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+};
+
+export function usoDe(operacion: UsoIA["operacion"], r: { model: string; usage: UsageApi }): UsoIA {
+  return {
+    operacion,
+    modelo: r.model,
+    tokensEntrada: r.usage.input_tokens,
+    tokensSalida: r.usage.output_tokens,
+    tokensCacheLectura: r.usage.cache_read_input_tokens ?? 0,
+    tokensCacheEscritura: r.usage.cache_creation_input_tokens ?? 0,
+  };
+}
+
 /** Puerto de redacción: el dominio no depende de un proveedor concreto. */
 export interface Redactor {
-  redactar(entrada: EntradaRedaccion): Promise<ResultadoRedaccion>;
+  redactar(entrada: EntradaRedaccion, ctx?: ContextoIA): Promise<ResultadoRedaccion>;
 }
 
 /** Error recuperable: el aporte puede reintentarse. */
