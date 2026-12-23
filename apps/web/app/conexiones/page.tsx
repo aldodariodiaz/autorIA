@@ -24,9 +24,6 @@ export default async function Conexiones({ searchParams }: { searchParams: Promi
 
   return (
     <main>
-      <p>
-        <Link href="/">← Inicio</Link>
-      </p>
       <h1>Conexiones</h1>
       <p className="meta">
         Con una cuenta conectada y la publicación automática activada, AutorIA publica a la hora programada lo que

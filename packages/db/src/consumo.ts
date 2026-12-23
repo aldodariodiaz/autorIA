@@ -30,7 +30,7 @@ export function inicioMesAr(d: Date, meses = 0): Date {
 
 export type ResumenMes = {
   publicaciones: { canal: "linkedin" | "instagram"; cantidad: number }[];
-  ia: { operacion: RegistroUso["operacion"]; llamadas: number; entrada: number; salida: number; cacheLectura: number; cacheEscritura: number }[];
+  ia: { operacion: RegistroUso["operacion"]; modelo: string; llamadas: number; entrada: number; salida: number; cacheLectura: number; cacheEscritura: number }[];
   aportes: number;
 };
 
@@ -52,6 +52,7 @@ export async function resumenUso(db: Db, tenantId: string, desde: Date, hasta: D
   const ia = await db
     .select({
       operacion: aiUsage.operacion,
+      modelo: aiUsage.modelo,
       llamadas: sql<number>`count(*)::int`,
       entrada: sql<number>`coalesce(sum(${aiUsage.tokensEntrada}), 0)::int`,
       salida: sql<number>`coalesce(sum(${aiUsage.tokensSalida}), 0)::int`,
@@ -60,11 +61,32 @@ export async function resumenUso(db: Db, tenantId: string, desde: Date, hasta: D
     })
     .from(aiUsage)
     .where(and(eq(aiUsage.tenantId, tenantId), gte(aiUsage.createdAt, desde), lt(aiUsage.createdAt, hasta)))
-    .groupBy(aiUsage.operacion)
-    .orderBy(aiUsage.operacion);
+    .groupBy(aiUsage.operacion, aiUsage.modelo)
+    .orderBy(aiUsage.operacion, aiUsage.modelo);
   const [ap] = await db
     .select({ n: sql<number>`count(distinct ${aiUsage.knowledgeItemId})::int` })
     .from(aiUsage)
     .where(and(eq(aiUsage.tenantId, tenantId), gte(aiUsage.createdAt, desde), lt(aiUsage.createdAt, hasta)));
   return { publicaciones: pubs, ia, aportes: ap?.n ?? 0 };
+}
+
+/**
+ * Precios en US$ por millón de tokens (lista oficial de Anthropic, verificada 2026-12-23; caché de
+ * 5 minutos). Actualizar si cambian o si se usa otro modelo.
+ */
+export const PRECIOS_MODELO: Record<string, { entrada: number; salida: number; cacheEscritura: number; cacheLectura: number }> = {
+  "claude-opus-5-5": { entrada: 4, salida: 20, cacheEscritura: 5, cacheLectura: 0.2 },
+  "claude-sonnet-5-5": { entrada: 2, salida: 10, cacheEscritura: 2.5, cacheLectura: 0.1 },
+};
+
+/** Costo en US$ de un consumo, o null si el modelo no tiene precio cargado. */
+export function costoUsd(
+  modelo: string,
+  t: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number },
+): number | null {
+  // La API puede devolver el id con sufijo de fecha (claude-opus-5-5-2026...): se busca por prefijo.
+  const clave = Object.keys(PRECIOS_MODELO).find((k) => modelo === k || modelo.startsWith(`${k}-`));
+  if (!clave) return null;
+  const p = PRECIOS_MODELO[clave]!;
+  return (t.entrada * p.entrada + t.salida * p.salida + t.cacheEscritura * p.cacheEscritura + t.cacheLectura * p.cacheLectura) / 1_000_000;
 }

@@ -109,17 +109,6 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
 
   return (
     <main className="ancho">
-      <header className="cabecera">
-        <h1>
-          Autor<span>IA</span>
-        </h1>
-        <nav className="nav">
-          <Link href="/calendario">Calendario</Link>
-          <Link href="/conexiones">Conexiones</Link>
-          <Link href="/uso">Uso</Link>
-        </nav>
-      </header>
-
       <nav className="solapas">
         {VISTAS.map((v) => (
           <Link key={v.id} href={`/?vista=${v.id}`} className={vista === v.id ? "activa" : undefined}>

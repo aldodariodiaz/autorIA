@@ -25,9 +25,6 @@ export default async function Acceso() {
 
   return (
     <main>
-      <p>
-        <Link href="/">← Inicio</Link>
-      </p>
       <h1>Cloudflare Access</h1>
       {!datos ? (
         <p className="vacio">Este pedido no trae token de Access (¿entraste sin pasar por Cloudflare?).</p>

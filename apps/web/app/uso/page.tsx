@@ -1,4 +1,4 @@
-import { inicioMesAr, resumenUso } from "@autoria/db";
+import { costoUsd, inicioMesAr, resumenUso } from "@autoria/db";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { nombreCanal } from "@/lib/formato";
@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 const OPERACION = { redactar: "Redactar borradores", extraer: "Ordenar texto libre", disenar: "Proponer imagen" } as const;
 const n = new Intl.NumberFormat("es-AR");
+const usd = (v: number) => `US$ ${v.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 3 : 2 })}`;
 
 export default async function Uso({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const anterior = (await searchParams).mes === "anterior";
@@ -21,19 +22,16 @@ export default async function Uso({ searchParams }: { searchParams: Promise<{ me
     (s, x) => ({ entrada: s.entrada + x.entrada, salida: s.salida + x.salida, cache: s.cache + x.cacheLectura + x.cacheEscritura }),
     { entrada: 0, salida: 0, cache: 0 },
   );
+  const filas = r.ia.map((x) => ({ ...x, costo: costoUsd(x.modelo, x) }));
+  const sinPrecio = filas.some((f) => f.costo === null);
+  const costoTotal = filas.reduce((s, f) => s + (f.costo ?? 0), 0);
+  const porAporte = r.aportes ? costoTotal / r.aportes : null;
   const mes = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }).format(desde)
     .replace(/^./, (c) => c.toUpperCase());
 
   return (
     <main className="ancho">
-      <header className="cabecera">
-        <h1>Uso</h1>
-        <nav className="nav">
-          <Link href="/">Inicio</Link>
-          <Link href="/calendario">Calendario</Link>
-          <Link href="/conexiones">Conexiones</Link>
-        </nav>
-      </header>
+      <h1>Uso</h1>
       <nav className="solapas">
         <Link href="/uso" className={anterior ? undefined : "activa"}>Este mes</Link>
         <Link href="/uso?mes=anterior" className={anterior ? "activa" : undefined}>Mes anterior</Link>
@@ -52,10 +50,11 @@ export default async function Uso({ searchParams }: { searchParams: Promise<{ me
           <small>con IA en el período</small>
         </div>
         <div className="tarjeta-uso">
-          <span>Tokens de IA</span>
-          <strong>{n.format(total.entrada + total.salida + total.cache)}</strong>
+          <span>Lo que te costó la IA</span>
+          <strong>{usd(costoTotal)}</strong>
           <small>
-            entrada {n.format(total.entrada)} · salida {n.format(total.salida)} · caché {n.format(total.cache)}
+            {porAporte !== null ? `${usd(porAporte)} por aporte (≈ 2 publicaciones)` : "sin aportes en el período"}
+            {sinPrecio ? " · hay un modelo sin precio cargado" : ""}
           </small>
         </div>
       </div>
@@ -68,28 +67,35 @@ export default async function Uso({ searchParams }: { searchParams: Promise<{ me
           <thead>
             <tr>
               <th>Operación</th>
+              <th>Modelo</th>
               <th>Llamadas</th>
               <th>Entrada</th>
               <th>Salida</th>
               <th>Caché leída</th>
               <th>Caché escrita</th>
+              <th>Costo</th>
             </tr>
           </thead>
           <tbody>
-            {r.ia.map((x) => (
-              <tr key={x.operacion}>
+            {filas.map((x) => (
+              <tr key={`${x.operacion}-${x.modelo}`}>
                 <td>{OPERACION[x.operacion]}</td>
+                <td>{x.modelo}</td>
                 <td>{n.format(x.llamadas)}</td>
                 <td>{n.format(x.entrada)}</td>
                 <td>{n.format(x.salida)}</td>
                 <td>{n.format(x.cacheLectura)}</td>
                 <td>{n.format(x.cacheEscritura)}</td>
+                <td>{x.costo === null ? "sin precio" : usd(x.costo)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p className="meta">Se cobra por publicación confirmada en cada red; lo que quedó sin confirmar o cancelado no cuenta.</p>
+      <p className="meta">
+        Es lo que te cobra Anthropic por estas llamadas, calculado con su lista de precios oficial ({n.format(total.entrada + total.salida + total.cache)} tokens en el
+        período). Puede diferir un poco de la factura por redondeos o descuentos.
+      </p>
     </main>
   );
 }

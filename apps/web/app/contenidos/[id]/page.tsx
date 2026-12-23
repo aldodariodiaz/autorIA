@@ -85,9 +85,6 @@ export default async function Contenido({
 
   return (
     <main>
-      <p>
-        <Link href="/">← Inicio</Link>
-      </p>
       <h1>{d.aporte.titulo}</h1>
       <p className="meta">
         <span className={`estado ${d.content.estado}`}>{ETIQUETA_ESTADO[d.content.estado]}</span> ·{" "}

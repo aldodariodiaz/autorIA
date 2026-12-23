@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { crearDb } from "../src/client.ts";
-import { inicioMesAr, registrarConsumoIa, resumenUso } from "../src/consumo.ts";
+import { costoUsd, inicioMesAr, registrarConsumoIa, resumenUso } from "../src/consumo.ts";
 import { tenants } from "../src/schema.ts";
 
 const { db, pool } = crearDb(process.env.TEST_DATABASE_URL);
@@ -33,12 +33,26 @@ describe("resumenUso", () => {
     await registrarConsumoIa(db, b, [uso]);
     const r = await resumenUso(db, a, new Date(Date.now() - 3600_000), new Date(Date.now() + 3600_000));
     expect(r.ia).toEqual([
-      { operacion: "redactar", llamadas: 2, entrada: 200, salida: 100, cacheLectura: 20, cacheEscritura: 10 },
-      { operacion: "extraer", llamadas: 1, entrada: 100, salida: 50, cacheLectura: 10, cacheEscritura: 5 },
+      { operacion: "redactar", modelo: "m", llamadas: 2, entrada: 200, salida: 100, cacheLectura: 20, cacheEscritura: 10 },
+      { operacion: "extraer", modelo: "m", llamadas: 1, entrada: 100, salida: 50, cacheLectura: 10, cacheEscritura: 5 },
     ]);
     expect(r.aportes).toBe(1);
     expect(r.publicaciones).toEqual([]);
     const fuera = await resumenUso(db, a, new Date(Date.now() + 3600_000), new Date(Date.now() + 7200_000));
     expect(fuera.ia).toEqual([]);
+  });
+});
+
+describe("costoUsd", () => {
+  it("calcula con la tarifa del modelo, también con sufijo de fecha", () => {
+    // 1M entrada × 4 + 100k salida × 20 + 1M caché leída × 0,20 + 100k caché escrita × 5 = 4 + 2 + 0,2 + 0,5
+    const t = { entrada: 1_000_000, salida: 100_000, cacheLectura: 1_000_000, cacheEscritura: 100_000 };
+    expect(costoUsd("claude-opus-5-5", t)).toBeCloseTo(6.7);
+    expect(costoUsd("claude-opus-5-5-20261101", t)).toBeCloseTo(6.7);
+    expect(costoUsd("claude-sonnet-5-5", t)).toBeCloseTo(3.35);
+  });
+
+  it("un modelo sin precio cargado no inventa un costo", () => {
+    expect(costoUsd("otro-modelo", { entrada: 1, salida: 1, cacheLectura: 0, cacheEscritura: 0 })).toBeNull();
   });
 });

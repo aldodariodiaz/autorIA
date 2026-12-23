@@ -30,14 +30,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   return (
     <main className="ancho">
-      <header className="cabecera">
-        <h1>Calendario</h1>
-        <nav className="nav">
-          <Link href="/">Inicio</Link>
-          <Link href="/conexiones">Conexiones</Link>
-          <Link href="/uso">Uso</Link>
-        </nav>
-      </header>
+      <h1>Calendario</h1>
 
       <nav className="solapas">
         {VISTAS.map((v) => (
