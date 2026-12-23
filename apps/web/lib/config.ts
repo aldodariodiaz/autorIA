@@ -29,6 +29,10 @@ const EnvSchema = z.object({
   // configuración de Facebook Login for Business.
   META_APP_ID: opcional(z.string().regex(/^\d{5,}$/, "ID numérico de la app de Meta")),
   META_APP_SECRET: opcional(z.string().min(10)),
+  // Cloudflare Access (ADR 0006): con ambas variables, el panel verifica la firma del token de Access y
+  // toma el email de ahí. AUD: "Application Audience (AUD) Tag" de la app (varios separados por coma).
+  CF_ACCESS_TEAM_DOMAIN: opcional(z.string().regex(/^[a-z0-9-]+\.cloudflareaccess\.com$/, "p. ej. equipo.cloudflareaccess.com")),
+  CF_ACCESS_AUD: opcional(z.string().regex(/^[a-f0-9]{64}(,[a-f0-9]{64})*$/, "tag AUD de 64 caracteres hex")),
   META_INSTAGRAM_CONFIG_ID: opcional(z.string().regex(/^\d{5,}$/, "ID numérico de la configuración")),
   AUTORIA_CLAVE_CIFRADO: opcional(
     z.string().refine((s) => Buffer.from(s, "base64").length === 32, "32 bytes en base64 (openssl rand -base64 32)"),

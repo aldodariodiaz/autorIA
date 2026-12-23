@@ -1,10 +1,9 @@
-import { headers } from "next/headers";
-import { CABECERA_EMAIL_ACCESS } from "@/lib/sesion";
+import { emailDelPedido } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
 export default async function SinAcceso() {
-  const email = (await headers()).get(CABECERA_EMAIL_ACCESS);
+  const email = await emailDelPedido();
   return (
     <main>
       <h1>

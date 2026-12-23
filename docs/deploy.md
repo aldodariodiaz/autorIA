@@ -54,6 +54,10 @@ cd ~/autoria-stack && git pull && docker compose -f docker-compose.prod.yml up -
    sudo systemctl restart cloudflared
    ```
 
+## Verificación de Cloudflare Access
+
+El panel identifica a cada persona por su membresía (ADR 0006). Con `CF_ACCESS_TEAM_DOMAIN` (p. ej. `equipo.cloudflareaccess.com`) y `CF_ACCESS_AUD` en `.env`, verifica la firma del token `Cf-Access-Jwt-Assertion` contra `https://<equipo>/cdn-cgi/access/certs` y toma el email del token; un token inválido equivale a no tener sesión. El AUD está en Zero Trust → Access → Applications → la app → "Application Audience (AUD) Tag"; si el panel y `/api` están en apps distintas, van los dos, separados por coma. Después de cambiarlas: `docker compose -f docker-compose.prod.yml up -d --force-recreate web`.
+
 ## Operación
 
 - Logs: `docker compose -f docker-compose.prod.yml logs -f worker web`
