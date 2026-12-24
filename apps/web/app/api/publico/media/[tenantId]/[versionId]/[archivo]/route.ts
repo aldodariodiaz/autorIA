@@ -1,7 +1,6 @@
 import { verificarFirmaMedia } from "@autoria/core";
-import { contentVersions } from "@autoria/db";
+import { versionParaDibujar } from "@autoria/db";
 import { renderImagen, renderPlaca } from "@autoria/media";
-import { and, eq } from "drizzle-orm";
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 
@@ -24,19 +23,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ tenantId
   const q = new URL(req.url).searchParams;
   if (!verificarFirmaMedia({ tenantId, versionId, pieza }, Number(q.get("e")), q.get("s") ?? "", clave)) return noEncontrado();
 
-  const [v] = await db()
-    .select({ borrador: contentVersions.borrador })
-    .from(contentVersions)
-    .where(and(eq(contentVersions.tenantId, tenantId), eq(contentVersions.id, versionId)));
+  const v = await versionParaDibujar(db(), tenantId, versionId);
   if (!v) return noEncontrado();
 
   let jpg: Buffer | null = null;
   if (pieza === "imagen") {
-    if (v.borrador.imagen?.titulo.trim()) jpg = await renderImagen(v.borrador.imagen, "jpeg");
+    if (v.borrador.imagen?.titulo.trim()) jpg = await renderImagen(v.borrador.imagen, "jpeg", { categoria: v.categoria });
   } else {
     const i = Number(pieza);
     const placa = v.borrador.placas[i];
-    if (placa) jpg = await renderPlaca(placa, i, v.borrador.placas.length, "jpeg");
+    if (placa) jpg = await renderPlaca(placa, i, v.borrador.placas.length, "jpeg", { categoria: v.categoria });
   }
   if (!jpg) return noEncontrado();
   return new Response(new Uint8Array(jpg), {

@@ -1,5 +1,6 @@
 import { CATEGORIAS, ETIQUETA_CATEGORIA, TIPOS_IMAGEN, type Borrador } from "@autoria/contracts";
 import { ACTIVAS, aLocal, cuentaDelPerfil, obtenerContenido, puedePublicarSola, sugerirHueco, ultimaCategoriaPublicada } from "@autoria/core";
+import { VERSION_RENDER } from "@autoria/media";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -22,26 +23,26 @@ function Version({ contentId, versionId, hash }: { contentId: string; versionId:
 
 export const dynamic = "force-dynamic";
 
-function PreviewLinkedIn({ b, versionId }: { b: Borrador; versionId: string }) {
+function PreviewLinkedIn({ b, versionId, diseno }: { b: Borrador; versionId: string; diseno: string }) {
   return (
     <div className="preview linkedin">
       <p className="cuerpo">{b.cuerpo}</p>
       {b.hashtags.length > 0 && <p className="hashtags">{b.hashtags.map((h) => `#${h}`).join(" ")}</p>}
       {b.imagen?.titulo.trim() && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="imagen" src={`/api/media/${versionId}/imagen`} alt={b.alt_text || b.imagen.titulo} />
+        <img className="imagen" src={`/api/media/${versionId}/imagen?d=${diseno}`} alt={b.alt_text || b.imagen.titulo} />
       )}
     </div>
   );
 }
 
-function PreviewInstagram({ b, versionId }: { b: Borrador; versionId: string }) {
+function PreviewInstagram({ b, versionId, diseno }: { b: Borrador; versionId: string; diseno: string }) {
   return (
     <div className="preview instagram">
       <div className="placas">
         {b.placas.map((p, i) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="placa-img" key={i} src={`/api/media/${versionId}/${i}`} alt={`${i + 1}/${b.placas.length}: ${p.titulo}`} />
+          <img className="placa-img" key={i} src={`/api/media/${versionId}/${i}?d=${diseno}`} alt={`${i + 1}/${b.placas.length}: ${p.titulo}`} />
         ))}
       </div>
       <p className="cuerpo">{b.cuerpo}</p>
@@ -68,6 +69,8 @@ export default async function Contenido({
   const b = v.borrador;
   const decidible = d.content.estado === "PENDING_APPROVAL" && v.revision.bloqueantes.length === 0;
   const zona = d.perfil.zonaHoraria;
+  // Va en la URL de las imágenes: si cambia el diseño o la categoría, el navegador no usa la copia vieja.
+  const diseno = encodeURIComponent(`${VERSION_RENDER}-${d.aporte.categoria ?? "sin"}`);
   const pub = d.publicacion;
   const activa = pub && (ACTIVAS as readonly string[]).includes(pub.estado) ? pub : null;
   const automatica = puedePublicarSola(await cuentaDelPerfil(db(), tenantId, d.perfil.id));
@@ -192,7 +195,7 @@ export default async function Contenido({
         </section>
       )}
 
-      {d.content.canal === "linkedin" ? <PreviewLinkedIn b={b} versionId={v.id} /> : <PreviewInstagram b={b} versionId={v.id} />}
+      {d.content.canal === "linkedin" ? <PreviewLinkedIn b={b} versionId={v.id} diseno={diseno} /> : <PreviewInstagram b={b} versionId={v.id} diseno={diseno} />}
       {d.content.canal === "linkedin" && d.content.estado !== "PUBLISHED" && (
         <form action={proponerImagen} className="en-linea">
           <input type="hidden" name="contentId" value={d.content.id} />

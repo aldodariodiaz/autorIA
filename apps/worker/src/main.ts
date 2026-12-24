@@ -102,7 +102,7 @@ async function publicar(): Promise<void> {
           imagen: e.borrador.imagen?.titulo.trim()
             ? {
                 // Si el dibujo falla todavía no se envió nada: error NO ambiguo (pasa a manual).
-                png: await renderImagen(e.borrador.imagen).catch((x: unknown) => {
+                png: await renderImagen(e.borrador.imagen, "png", { categoria: e.categoria }).catch((x: unknown) => {
                   throw new ErrorPublicacion(`No pude dibujar la imagen: ${x instanceof Error ? x.message : String(x)}`, false);
                 }),
                 altText: e.borrador.alt_text || e.borrador.imagen.titulo,

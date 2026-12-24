@@ -1,4 +1,4 @@
-import type { Borrador } from "@autoria/contracts";
+import type { Borrador, Categoria } from "@autoria/contracts";
 import type { Db, Publication, SocialAccount } from "@autoria/db";
 import { obtenerContenido } from "./aprobacion.ts";
 import { cuentaDelPerfil, puedePublicarSola, tokenDe } from "./cuentas.ts";
@@ -21,6 +21,8 @@ export type Publicador = (entrada: {
   /** Versión aprobada y su tenant (para servir las imágenes por URL firmada). */
   versionId: string;
   tenantId: string;
+  /** Categoría del aporte: define el diseño de la imagen. */
+  categoria: Categoria | null;
 }) => Promise<{ externalId: string; url: string }>;
 
 export type DepsPublicacion = {
@@ -77,7 +79,7 @@ async function procesarUna(deps: DepsPublicacion, p: Publication, log: NonNullab
   const publicador = deps.publicadores[p.canal];
   if (puedePublicarSola(cuenta) && publicador && deps.clave) {
     try {
-      const r = await publicador({ accessToken: tokenDe(cuenta, deps.clave), autor: cuenta.autor, borrador: version.borrador, versionId: p.versionId, tenantId: p.tenantId });
+      const r = await publicador({ accessToken: tokenDe(cuenta, deps.clave), autor: cuenta.autor, borrador: version.borrador, versionId: p.versionId, tenantId: p.tenantId, categoria: d.aporte.categoria });
       await registrarPublicacionAutomatica(db, p, r);
       log("publicado", { publicacionId: p.id, canal: p.canal, externalId: r.externalId });
       await deps.notificar(`Publicado en ${NOMBRE[p.canal]}: «${d.aporte.titulo}»\n${r.url}`).catch(() => {});
