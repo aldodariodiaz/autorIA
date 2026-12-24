@@ -13,7 +13,7 @@ const VISTAS = [
 ] as const;
 type Vista = (typeof VISTAS)[number]["id"];
 
-export default async function Calendario({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
+export default async function Calendario({ searchParams }: { searchParams: Promise<{ vista?: string; aviso?: string }> }) {
   const q = await searchParams;
   const vista: Vista = VISTAS.some((v) => v.id === q.vista) ? (q.vista as Vista) : "proximas";
   const { tenantId } = await sesion();
@@ -30,7 +30,15 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
 
   return (
     <main className="ancho">
-      <h1>Calendario</h1>
+      <div className="titulo-con-accion">
+        <h1>Calendario</h1>
+        {proximas.length > 1 && (
+          <Link href="/calendario/reagendar" className="boton">
+            Reagendar por categoría
+          </Link>
+        )}
+      </div>
+      {q.aviso && <p className="aviso ok">{q.aviso}</p>}
 
       <nav className="solapas">
         {VISTAS.map((v) => (

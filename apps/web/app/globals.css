@@ -222,3 +222,18 @@ main h1:first-child { margin-top: 0.25rem; }
   .menu-links a { flex: 1; justify-content: center; padding: 0; font-size: 0.82rem; border-bottom: 0; border-top: 3px solid transparent; }
   .menu-links a.activo { border-top-color: var(--naranja); }
 }
+
+/* Reagendar */
+.titulo-con-accion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.titulo-con-accion h1 { margin: 0.25rem 0 0.5rem; }
+.titulo-con-accion .boton { font-size: 0.9rem; padding: 0.45rem 0.9rem; color: var(--pino); border-color: var(--pino); background: #fff; }
+.reagenda { background: #fff; border-radius: 10px; padding: 0.75rem 1rem 1rem; margin: 1rem 0; border-left: 5px solid var(--gris); }
+.reagenda.linkedin { border-left-color: var(--linkedin); }
+.reagenda.instagram { border-left-color: var(--instagram); }
+.reagenda h2 { margin: 0.25rem 0; }
+.reagenda-filas li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; margin: 0; padding: 0.5rem 0; border-radius: 0; border-bottom: 1px solid var(--niebla); }
+.reagenda-filas li:last-child { border-bottom: 0; }
+.reagenda-filas li.mueve { background: #f3faf8; }
+.reagenda-hora { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--pino); min-width: 8.5rem; }
+.reagenda-antes { color: var(--gris); }
+.chip.categoria { background: var(--marfil); color: var(--grafito); }
