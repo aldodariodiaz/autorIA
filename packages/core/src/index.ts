@@ -10,3 +10,4 @@ export * from "./linkedin.ts";
 export * from "./instagram.ts";
 export * from "./publicador.ts";
 export * from "./reagendar.ts";
+export * from "./horarios.ts";
