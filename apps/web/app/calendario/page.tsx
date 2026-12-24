@@ -36,9 +36,9 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           <Link href="/calendario/horarios" className="boton">
             Horarios
           </Link>
-          {proximas.length > 1 && (
+          {proximas.length > 0 && (
             <Link href="/calendario/reagendar" className="boton">
-              Reagendar por categoría
+              Reagendar
             </Link>
           )}
         </div>

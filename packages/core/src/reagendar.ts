@@ -1,12 +1,15 @@
 import type { Categoria } from "@autoria/contracts";
-import { contents, editorialProfiles, knowledgeItems, publications, type Db } from "@autoria/db";
-import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { contents, editorialProfiles, knowledgeItems, publications, type Db, type Horario } from "@autoria/db";
+import { and, asc, desc, eq, gt, gte, inArray, or } from "drizzle-orm";
 import { aprobarVersion } from "./aprobacion.ts";
+import { proximoHueco } from "./calendario.ts";
+import { ACTIVAS } from "./publicaciones.ts";
 
 /**
- * Reagendar por categoría: reordena las publicaciones programadas de cada perfil entre los MISMOS
- * horarios para que no salgan seguidas dos de la misma categoría. Solo propone: aplicar es una
- * reaprobación humana de cada fecha nueva (la aprobación incluye la ventana).
+ * Reagendar: reparte las publicaciones programadas de cada perfil en los próximos horarios libres
+ * de su configuración (uno por día) y las ordena para que no salgan seguidas dos de la misma
+ * categoría. Sin horarios configurados, usa las mismas fechas que ya tenían. Solo propone: aplicar
+ * es una reaprobación humana de cada fecha nueva (la aprobación incluye la ventana).
  */
 
 /** No se mueve lo que sale en menos de esto (el worker podría estar por tomarlo). */
@@ -68,7 +71,11 @@ export type PropuestaPerfil = {
   zonaHoraria: string;
   antes: number;
   despues: number;
-  /** En el orden de los horarios. Si `despues >= antes`, no se propone ningún cambio. */
+  /** Si alguna fila cambia de fecha. */
+  cambia: boolean;
+  /** Las fechas salen de los horarios configurados (si no, son las mismas de antes). */
+  segunHorarios: boolean;
+  /** En el orden de las fechas nuevas. */
   filas: FilaReagenda[];
 };
 
@@ -84,6 +91,41 @@ async function categoriaPublicadaAntes(db: Db, tenantId: string, profileId: stri
   return f?.categoria ?? null;
 }
 
+/**
+ * Próximos `n` horarios libres del perfil (uno por día), sin contar las publicaciones que se van a
+ * mover; las demás activas o recién publicadas ocupan su día. `null` si no hay horarios suficientes.
+ */
+async function huecosSegunHorarios(
+  db: Db,
+  tenantId: string,
+  perfil: { id: string; horarios: Horario[]; zonaHoraria: string },
+  movibles: string[],
+  ahora: Date,
+): Promise<Date[] | null> {
+  if (!perfil.horarios.length) return null;
+  const fijas = await db
+    .select({ id: publications.id, programadaPara: publications.programadaPara })
+    .from(publications)
+    .where(
+      and(
+        eq(publications.tenantId, tenantId),
+        eq(publications.profileId, perfil.id),
+        or(inArray(publications.estado, [...ACTIVAS]), eq(publications.estado, "PUBLISHED")),
+        gte(publications.programadaPara, new Date(ahora.getTime() - 86_400_000)),
+      ),
+    );
+  const ocupadas = fijas.filter((f) => !movibles.includes(f.id)).map((f) => f.programadaPara);
+  const huecos: Date[] = [];
+  let desde = new Date(ahora.getTime() + MARGEN_REAGENDA_MS);
+  for (let i = 0; i < movibles.length; i++) {
+    const h = proximoHueco(perfil, [...ocupadas, ...huecos], desde);
+    if (!h) return null;
+    huecos.push(h);
+    desde = h;
+  }
+  return huecos;
+}
+
 /** Propuesta por perfil con las publicaciones programadas que todavía se pueden mover. */
 export async function proponerReagenda(db: Db, tenantId: string, ahora = new Date()): Promise<PropuestaPerfil[]> {
   const filas = await db
@@ -94,6 +136,7 @@ export async function proponerReagenda(db: Db, tenantId: string, ahora = new Dat
       canal: publications.canal,
       perfil: editorialProfiles.nombre,
       zonaHoraria: editorialProfiles.zonaHoraria,
+      horariosPerfil: editorialProfiles.horarios,
       titulo: knowledgeItems.titulo,
       categoria: knowledgeItems.categoria,
       programadaPara: publications.programadaPara,
@@ -117,7 +160,14 @@ export async function proponerReagenda(db: Db, tenantId: string, ahora = new Dat
   const propuestas: PropuestaPerfil[] = [];
   for (const [profileId, del] of porPerfil) {
     const previa = await categoriaPublicadaAntes(db, tenantId, profileId);
-    const horarios = del.map((f) => f.programadaPara);
+    const segun = await huecosSegunHorarios(
+      db,
+      tenantId,
+      { id: profileId, horarios: del[0]!.horariosPerfil, zonaHoraria: del[0]!.zonaHoraria },
+      del.map((f) => f.publicationId),
+      ahora,
+    );
+    const horarios = segun ?? del.map((f) => f.programadaPara);
     const orden = ordenarPorCategoria(del, previa);
     const antes = repeticiones(del, previa);
     const despues = repeticiones(orden, previa);
@@ -130,6 +180,8 @@ export async function proponerReagenda(db: Db, tenantId: string, ahora = new Dat
       zonaHoraria: del[0]!.zonaHoraria,
       antes,
       despues: mejora ? despues : antes,
+      cambia: elegido.some((f, i) => f.programadaPara.getTime() !== horarios[i]!.getTime()),
+      segunHorarios: segun !== null,
       filas: elegido.map((f, i) => ({
         publicationId: f.publicationId,
         contentId: f.contentId,
@@ -181,7 +233,7 @@ export async function aplicarReagenda(
         versionId: p.versionId,
         hash: p.hash,
         actor,
-        nota: "Reagendado por categoría",
+        nota: "Reagendado",
         programadaPara: hasta,
       });
       aplicadas++;

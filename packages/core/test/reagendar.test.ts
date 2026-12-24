@@ -70,12 +70,15 @@ beforeEach(async () => {
 });
 
 describe("reagendar por categoría", () => {
-  it("propone intercalar entre los mismos horarios y al aplicar reaprueba cada fecha nueva", async () => {
+  it("sin horarios configurados, intercala entre las mismas fechas y al aplicar reaprueba cada una", async () => {
+    await db.execute(sql`UPDATE editorial_profiles SET horarios = '[]'`);
     const a1 = await programado("A1", "arquitectura", dia(1));
     const a2 = await programado("A2", "arquitectura", dia(2));
     const s1 = await programado("S1", "soluciones", dia(3));
 
     const [p] = await proponerReagenda(db, tenantId);
+    expect(p!.segunHorarios).toBe(false);
+    expect(p!.cambia).toBe(true);
     expect(p!.antes).toBe(1);
     expect(p!.despues).toBe(0);
     expect(p!.filas.map((f) => f.titulo)).toEqual(["A1", "S1", "A2"]);
@@ -93,9 +96,33 @@ describe("reagendar por categoría", () => {
     expect(porContenido.get(a2)).toBe(p!.filas[2]!.hasta.getTime());
 
     // Cada fecha nueva quedó respaldada por una aprobación de la misma versión.
-    const aprobadas = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM approvals WHERE nota = 'Reagendado por categoría'`);
+    const aprobadas = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM approvals WHERE nota = 'Reagendado'`);
     expect(aprobadas.rows[0]!.n).toBe(2);
     expect((await proponerReagenda(db, tenantId))[0]!.antes).toBe(0);
+  });
+
+  it("con horarios configurados, usa los próximos libres (un día habilitado más acerca todo)", async () => {
+    await db.execute(sql`UPDATE editorial_profiles SET horarios = '[]'`);
+    await programado("A1", "arquitectura", dia(2));
+    await programado("A2", "arquitectura", dia(4));
+    await programado("S1", "soluciones", dia(6));
+    const todos = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dia: d, hora: "09:00" }));
+    await db.execute(sql`UPDATE editorial_profiles SET horarios = ${JSON.stringify(todos)}::jsonb WHERE canal = 'linkedin'`);
+
+    const ahora = new Date();
+    const [p] = await proponerReagenda(db, tenantId, ahora);
+    expect(p!.segunHorarios).toBe(true);
+    expect(p!.cambia).toBe(true);
+    expect(p!.filas.map((f) => f.titulo)).toEqual(["A1", "S1", "A2"]);
+    const h = p!.filas.map((f) => f.hasta.getTime());
+    expect(h[0]! - ahora.getTime()).toBeGreaterThan(30 * 60_000);
+    expect(h[0]! - ahora.getTime()).toBeLessThanOrEqual(86_400_000 + 30 * 60_000);
+    expect([h[1]! - h[0]!, h[2]! - h[1]!]).toEqual([86_400_000, 86_400_000]); // días seguidos, misma hora
+
+    const r = await aplicarReagenda(db, tenantId, p!.filas.map((f) => ({ publicationId: f.publicationId, desde: f.desde, hasta: f.hasta })), "yo", ahora);
+    expect(r).toEqual({ aplicadas: 3, errores: [] });
+    expect((await activas()).map((x) => x.programadaPara.getTime()).sort()).toEqual([...h].sort());
+    expect((await proponerReagenda(db, tenantId))[0]!.cambia).toBe(false);
   });
 
   it("si el calendario cambió desde la propuesta, no aplica nada", async () => {
