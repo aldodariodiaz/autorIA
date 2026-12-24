@@ -237,3 +237,22 @@ main h1:first-child { margin-top: 0.25rem; }
 .reagenda-hora { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--pino); min-width: 8.5rem; }
 .reagenda-antes { color: var(--gris); }
 .chip.categoria { background: var(--marfil); color: var(--grafito); }
+
+/* Agenda: la tarjeta toma el color de la categoría (mismo tema que las imágenes) */
+.agenda-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.agenda-icono { display: flex; color: var(--pino); }
+.agenda-item.tema-pino, .agenda-item.tema-grafito { color: var(--marfil); }
+.agenda-item.tema-pino { background: var(--pino); }
+.agenda-item.tema-grafito { background: var(--grafito); }
+.agenda-item.tema-pino .agenda-titulo, .agenda-item.tema-grafito .agenda-titulo,
+.agenda-item.tema-pino .agenda-hora, .agenda-item.tema-grafito .agenda-hora,
+.agenda-item.tema-pino .agenda-ver, .agenda-item.tema-grafito .agenda-ver { color: var(--marfil); }
+.agenda-item.tema-pino .agenda-categoria, .agenda-item.tema-grafito .agenda-categoria,
+.agenda-item.tema-pino .agenda-icono, .agenda-item.tema-grafito .agenda-icono { color: var(--niebla); }
+.agenda-item.tema-pino .nota, .agenda-item.tema-grafito .nota { color: #ffc9b0; }
+/* Sobre fondo oscuro el nombre del canal va en una pastilla con su color. */
+.agenda-item.tema-pino .ficha-canal, .agenda-item.tema-grafito .ficha-canal { color: #fff; padding: 0.05rem 0.45rem; border-radius: 4px; }
+.agenda-item.linkedin.tema-pino .ficha-canal, .agenda-item.linkedin.tema-grafito .ficha-canal { background: var(--linkedin); }
+.agenda-item.instagram.tema-pino .ficha-canal, .agenda-item.instagram.tema-grafito .ficha-canal { background: var(--instagram); }
+.agenda-item.vencida.tema-pino, .agenda-item.vencida.tema-grafito { box-shadow: inset 0 0 0 2px #ffb35c; }
+@media (max-width: 560px) { .agenda-lado { grid-column: 2; flex-direction: row; justify-content: space-between; align-items: center; } }
