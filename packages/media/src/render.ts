@@ -6,7 +6,7 @@ import { HANKEN_400, HANKEN_600, MONO_500 } from "./recursos.ts";
 
 // Render determinístico de imágenes con la identidad visual (sistema de diseño Didatic):
 // la misma especificación produce siempre la misma imagen. Versionado en VERSION_RENDER.
-export const VERSION_RENDER = "render@3";
+export const VERSION_RENDER = "render@4";
 
 const C = {
   pino: "#0F3D36",
@@ -122,24 +122,46 @@ export const TEMAS = {
   },
 } satisfies Record<string, Tema>;
 
-/** Variante e ícono por categoría (trazo lineal de 2 px y esquinas rectas, guía Didatic). */
-export const ESTILO_CATEGORIA: Record<Categoria, { tema: keyof typeof TEMAS; icono: string }> = {
-  soluciones: { tema: "pino", icono: "M3 3h18v18H3z M7 12l3.5 3.5L17 9" },
-  negocio: { tema: "pino", icono: "M3 3v18h18 M7 15l4-4 3 3 6-6 M15 8h5v5" },
-  experimentacion: { tema: "pino", icono: "M8 3h8 M10 3v6L4 21h16L14 9V3 M7 15h10" },
-  arquitectura: { tema: "grafito", icono: "M3 3h7v7H3z M14 14h7v7h-7z M6.5 10v7.5H14 M10 6.5h7.5V14" },
-  iot_infraestructura: { tema: "grafito", icono: "M3 4h18v6H3z M3 14h18v6H3z M7 7h2 M7 17h2" },
-  innovacion: { tema: "grafito", icono: "M12 2v5 M12 17v5 M2 12h5 M17 12h5 M5 5l3.5 3.5 M15.5 15.5L19 19 M19 5l-3.5 3.5 M8.5 15.5L5 19" },
-  conocimiento: { tema: "hueso", icono: "M2 5h7l3 2 3-2h7v14h-7l-3 2-3-2H2z M12 7v14" },
-  reflexiones: { tema: "hueso", icono: "M3 4h18v12H11l-6 4v-4H3z M7 8h10 M7 12h6" },
-  novedades: { tema: "hueso", icono: "M3 9h4l10-5v16L7 15H3z M7 15v5h3 M20 9v6" },
+/**
+ * Paleta secundaria: cada familia (Pino, Grafito, Hueso) se abre en tres tonos vecinos, para que
+ * las categorías se distingan sin salir del carácter de la marca. `caja` es el tono de nodos y
+ * columnas sobre ese fondo (solo en los oscuros).
+ */
+export const PALETA_SECUNDARIA = {
+  pino: { fondo: C.pino, caja: C.pinoOscuro },
+  petroleo: { fondo: "#123A4A", caja: "#0C2C39" },
+  musgo: { fondo: "#2E3B1F", caja: "#232E17" },
+  grafito: { fondo: C.grafito, caja: "#24272D" },
+  noche: { fondo: "#19243A", caja: "#22304A" },
+  berenjena: { fondo: "#2B1E33", caja: "#372940" },
+  hueso: { fondo: C.hueso, caja: "#FFFFFF" },
+  arena: { fondo: "#EADFCB", caja: "#FFFFFF" },
+  durazno: { fondo: "#F8E2D6", caja: "#FFFFFF" },
+} as const;
+
+/** Familia, tono e ícono por categoría (trazo lineal de 2 px y esquinas rectas, guía Didatic). */
+export const ESTILO_CATEGORIA: Record<Categoria, { tema: keyof typeof TEMAS; tono: keyof typeof PALETA_SECUNDARIA; icono: string }> = {
+  soluciones: { tema: "pino", tono: "pino", icono: "M3 3h18v18H3z M7 12l3.5 3.5L17 9" },
+  negocio: { tema: "pino", tono: "petroleo", icono: "M3 3v18h18 M7 15l4-4 3 3 6-6 M15 8h5v5" },
+  experimentacion: { tema: "pino", tono: "musgo", icono: "M8 3h8 M10 3v6L4 21h16L14 9V3 M7 15h10" },
+  arquitectura: { tema: "grafito", tono: "grafito", icono: "M3 3h7v7H3z M14 14h7v7h-7z M6.5 10v7.5H14 M10 6.5h7.5V14" },
+  iot_infraestructura: { tema: "grafito", tono: "noche", icono: "M3 4h18v6H3z M3 14h18v6H3z M7 7h2 M7 17h2" },
+  innovacion: { tema: "grafito", tono: "berenjena", icono: "M12 2v5 M12 17v5 M2 12h5 M17 12h5 M5 5l3.5 3.5 M15.5 15.5L19 19 M19 5l-3.5 3.5 M8.5 15.5L5 19" },
+  conocimiento: { tema: "hueso", tono: "hueso", icono: "M2 5h7l3 2 3-2h7v14h-7l-3 2-3-2H2z M12 7v14" },
+  reflexiones: { tema: "hueso", tono: "arena", icono: "M3 4h18v12H11l-6 4v-4H3z M7 8h10 M7 12h6" },
+  novedades: { tema: "hueso", tono: "durazno", icono: "M3 9h4l10-5v16L7 15H3z M7 15v5h3 M20 9v6" },
 };
 
 /** Opciones de estilo: sin categoría se usa el tema Pino sin ícono (diseño anterior). */
 export type EstiloImagen = { categoria?: Categoria | null };
 
 function temaDe(e?: EstiloImagen): Tema {
-  return e?.categoria ? TEMAS[ESTILO_CATEGORIA[e.categoria].tema] : TEMAS.pino;
+  if (!e?.categoria) return TEMAS.pino;
+  const { tema, tono } = ESTILO_CATEGORIA[e.categoria];
+  const base: Tema = TEMAS[tema];
+  const { fondo, caja } = PALETA_SECUNDARIA[tono];
+  if (tema === "hueso") return { ...base, fondo };
+  return { ...base, fondo, caja, colA: { ...base.colA, fondo: caja } };
 }
 
 function icono(d: string, lado: number, color: string): Nodo {
@@ -346,7 +368,7 @@ export async function renderPlaca(
   const principal = indice === 0 || indice === total - 1 || indice % 2 === 0;
   // Placas principales con el tema de la categoría; las intermedias alternan (Hueso o Pino).
   const fondo = principal ? t.fondo : t.alterno === "hueso" ? C.hueso : C.pino;
-  const oscura = fondo !== C.hueso;
+  const oscura = principal ? t.titulo === C.hueso : t.alterno === "pino";
   const frente = oscura ? C.hueso : C.grafito;
   const extremo = indice === 0 || indice === total - 1;
   return rasterizar(

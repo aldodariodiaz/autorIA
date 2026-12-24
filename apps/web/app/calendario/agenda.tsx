@@ -2,7 +2,7 @@ import { ETIQUETA_CATEGORIA } from "@autoria/contracts";
 import type { listarCalendario } from "@autoria/core";
 import Link from "next/link";
 import { diaEn, ETIQUETA_PUBLICACION, horaEn, nombreCanal, partesDia } from "@/lib/formato";
-import { IconoCategoria, temaCategoria } from "@/lib/icono-categoria";
+import { IconoCategoria, temaCategoria, fondoCategoria } from "@/lib/icono-categoria";
 
 export type Fila = Awaited<ReturnType<typeof listarCalendario>>[number];
 export type Item = { fila: Fila; cuando: Date };
@@ -51,7 +51,7 @@ export function Agenda({
               {del.map(({ fila: f, cuando }) => {
                 const vencida = f.estado === "SCHEDULED" && cuando.getTime() < ahora;
                 return (
-                  <li key={f.id} className={`agenda-item ${f.canal} tema-${temaCategoria(f.categoria)}${vencida ? " vencida" : ""}`}>
+                  <li key={f.id} className={`agenda-item ${f.canal} tema-${temaCategoria(f.categoria)}${vencida ? " vencida" : ""}`} style={{ background: fondoCategoria(f.categoria) }}>
                     <span className="agenda-hora">{horaEn(cuando, f.zonaHoraria)}</span>
                     <div className="agenda-cuerpo">
                       <div className="agenda-meta">
